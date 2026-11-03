@@ -38,7 +38,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
     if (!sqls || sqls.length === 0) {
         return (
             <Card title="SQL语句" style={{ marginBottom: 16 }}>
-                <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                <div style={{ textAlign: 'center', padding: '20px', color: '#6d7681' }}>
                     暂无SQL语句
                 </div>
             </Card>
@@ -50,7 +50,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
             title={
                 <Space>
                     <span>SQL语句</span>
-                    <span style={{ fontSize: '12px', color: '#8c8c8c', fontWeight: 'normal' }}>
+                    <span style={{ fontSize: '12px', color: '#6d7681', fontWeight: 'normal' }}>
                         (共 {sqls.length} 条，按执行顺序排列)
                     </span>
                 </Space>
@@ -71,12 +71,12 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
                                 <Space size="middle">
                                     <Space size={4}>
-                                        <CodeOutlined style={{ color: '#1890ff' }} />
-                                        <span style={{ fontWeight: '500', fontSize: '14px', color: '#1f2937' }}>
+                                        <CodeOutlined style={{ color: '#2f6feb' }} />
+                                        <span style={{ fontWeight: '500', fontSize: '14px', color: '#262d34' }}>
                                             #{sql.sql_order}
                                         </span>
                                     </Space>
-                                    <Space size={4} style={{ color: '#4b5563', fontSize: '13px' }}>
+                                    <Space size={4} style={{ color: '#4f5862', fontSize: '13px' }}>
                                         <Tag color="blue" style={{ margin: 0, border: 'none' }}>{sql.result_table_name}</Tag>
                                     </Space>
                                 </Space>
@@ -87,7 +87,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                             flex: sql.completed_dbs,
                                             height: 4,
                                             borderRadius: '2px 0 0 2px',
-                                            background: allSuccess ? '#52c41a' : '#1890ff',
+                                            background: allSuccess ? '#10b981' : '#2f6feb',
                                             borderTopRightRadius: sql.failed_dbs > 0 ? 0 : (pendingDbs > 0 ? 0 : 2),
                                             borderBottomRightRadius: sql.failed_dbs > 0 ? 0 : (pendingDbs > 0 ? 0 : 2),
                                         }} />
@@ -95,7 +95,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                             <div style={{
                                                 flex: sql.failed_dbs,
                                                 height: 4,
-                                                background: '#ff4d4f',
+                                                background: '#ef4444',
                                                 borderRadius: sql.completed_dbs === 0 ? (pendingDbs > 0 ? '2px 0 0 2px' : 2) : 0,
                                             }} />
                                         )}
@@ -103,19 +103,19 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                             <div style={{
                                                 flex: pendingDbs,
                                                 height: 4,
-                                                background: '#e5e7eb',
+                                                background: '#e3e6ea',
                                                 borderRadius: (sql.completed_dbs === 0 && sql.failed_dbs === 0) ? 2 : '0 2px 2px 0',
                                             }} />
                                         )}
                                     </div>
-                                    <Space size={4} style={{ fontSize: '13px', color: '#6b7280' }}>
+                                    <Space size={4} style={{ fontSize: '13px', color: '#6d7681' }}>
                                         <DatabaseOutlined /> {sql.total_dbs}
                                     </Space>
                                     <Space size={4} style={{ fontSize: '13px' }}>
-                                        <span style={{ color: allSuccess ? '#10b981' : '#1890ff' }}>✓ {sql.completed_dbs}</span>
+                                        <span style={{ color: allSuccess ? '#10b981' : '#2f6feb' }}>✓ {sql.completed_dbs}</span>
                                         {sql.failed_dbs > 0 && <span style={{ color: '#ef4444' }}>✗ {sql.failed_dbs}</span>}
                                     </Space>
-                                    <span style={{ fontSize: '12px', color: '#9ca3af', width: '130px', textAlign: 'right' }}>
+                                    <span style={{ fontSize: '12px', color: '#9aa2ad', width: '130px', textAlign: 'right' }}>
                                         {sql.started_at ? formatDateTime(sql.started_at) : '-'}
                                     </span>
                                 </Space>
@@ -124,7 +124,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                     })(),
                     style: {
                         marginBottom: '8px',
-                        borderBottom: '1px solid #f1f5f9',
+                        borderBottom: '1px solid #f0f2f4',
                     },
                     children: (
                         <div style={{ padding: '0 0 12px 24px' }}>
@@ -169,7 +169,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                         },
                                         padding: { top: 6, bottom: 6 },
                                     }}
-                                    loading={<div className="p-3 text-xs text-neutral-400">加载代码高亮...</div>}
+                                    loading={<div className="p-3 text-xs text-slate-400">加载代码高亮...</div>}
                                 />
                             </div>
 
@@ -194,14 +194,14 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                                 <div style={{
                                                     fontSize: '13px',
                                                     fontWeight: 500,
-                                                    color: '#374151',
+                                                    color: '#3b434c',
                                                     marginBottom: '8px',
                                                     display: 'flex',
                                                     alignItems: 'center'
                                                 }}>
-                                                    <ClusterOutlined style={{ marginRight: '6px', color: '#1890ff' }} />
+                                                    <ClusterOutlined style={{ marginRight: '6px', color: '#2f6feb' }} />
                                                     {instanceName}
-                                                    <span style={{ fontSize: '12px', color: '#9ca3af', marginLeft: '6px', fontWeight: 'normal' }}>
+                                                    <span style={{ fontSize: '12px', color: '#9aa2ad', marginLeft: '6px', fontWeight: 'normal' }}>
                                                         ({execs.length}个库)
                                                     </span>
                                                 </div>
@@ -215,13 +215,13 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                                         const statusIcon = (status: number) => {
                                                             switch (status) {
                                                                 case 2:
-                                                                    return <CheckCircleOutlined style={{ color: '#52c41a' }} />;
+                                                                    return <CheckCircleOutlined style={{ color: '#10b981' }} />;
                                                                 case 3:
-                                                                    return <CloseCircleOutlined style={{ color: '#ff4d4f' }} />;
+                                                                    return <CloseCircleOutlined style={{ color: '#ef4444' }} />;
                                                                 case 1:
-                                                                    return <LoadingOutlined style={{ color: '#1890ff' }} spin />;
+                                                                    return <LoadingOutlined style={{ color: '#2f6feb' }} spin />;
                                                                 case 0:
-                                                                    return <ClockCircleOutlined style={{ color: '#d9d9d9' }} />;
+                                                                    return <ClockCircleOutlined style={{ color: '#9aa2ad' }} />;
                                                                 default:
                                                                     return null;
                                                             }
@@ -243,8 +243,8 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                                             }
                                                         };
 
-                                                        const borderColor = statusColor ? statusColor(exec.status) : (exec.status === 3 ? '#ff4d4f' : exec.status === 2 ? '#b7eb8f' : '#e5e7eb');
-                                                        const bgColor = exec.status === 3 ? '#fff1f0' : exec.status === 2 ? '#f6ffed' : '#ffffff';
+                                                        const borderColor = statusColor ? statusColor(exec.status) : (exec.status === 3 ? '#ef4444' : exec.status === 2 ? '#a7f3d0' : '#e3e6ea');
+                                                        const bgColor = exec.status === 3 ? '#fef2f2' : exec.status === 2 ? '#ecfdf5' : '#ffffff';
 
                                                         // 卡片主体：采用 Flex 水平排列，左右自然隔离避免重叠
                                                         const cardContent = (
@@ -270,12 +270,12 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                                                     minWidth: 0,
                                                                     flex: 1
                                                                 }}>
-                                                                    <DatabaseOutlined style={{ color: '#9ca3af', fontSize: '12px', flexShrink: 0 }} />
+                                                                    <DatabaseOutlined style={{ color: '#9aa2ad', fontSize: '12px', flexShrink: 0 }} />
                                                                     <span
                                                                         style={{
                                                                             fontWeight: 500,
                                                                             fontSize: '12px',
-                                                                            color: '#1f2937',
+                                                                            color: '#262d34',
                                                                             overflow: 'hidden',
                                                                             textOverflow: 'ellipsis',
                                                                             whiteSpace: 'nowrap',
@@ -297,7 +297,7 @@ const TaskSQLs: React.FC<TaskSQLsProps> = ({ sqls, sqlExecutions, loading, statu
                                                                 <div style={{ fontWeight: 600, color: '#ffffff', wordBreak: 'break-all', fontFamily: 'monospace' }}>
                                                                     {exec.database_name}
                                                                 </div>
-                                                                <div style={{ color: '#d1d5db', marginTop: '2px' }}>
+                                                                <div style={{ color: '#c9ced5', marginTop: '2px' }}>
                                                                     实例: {instanceName} · 状态: {getStatusText(exec.status)}
                                                                 </div>
                                                                 {exec.status === 3 && exec.error_message && (

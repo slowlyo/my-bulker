@@ -36,7 +36,7 @@ const TargetDatabases: React.FC<TargetDatabasesProps> = ({ databases }) => {
     if (databaseList.length === 0) {
         return (
             <Card title="目标数据库">
-                <div style={{ textAlign: 'center', padding: '20px', color: '#999' }}>
+                <div style={{ textAlign: 'center', padding: '20px', color: '#6d7681' }}>
                     暂无目标数据库
                 </div>
             </Card>
@@ -58,7 +58,7 @@ const TargetDatabases: React.FC<TargetDatabasesProps> = ({ databases }) => {
             title={
                 <Space>
                     <span>目标数据库</span>
-                    <span style={{ fontSize: '12px', color: '#8c8c8c', fontWeight: 'normal' }}>
+                    <span style={{ fontSize: '12px', color: '#6d7681', fontWeight: 'normal' }}>
                         (共 {Object.keys(groupedDatabases).length} 个实例，{databaseList.length} 个数据库)
                     </span>
                 </Space>
@@ -75,20 +75,20 @@ const TargetDatabases: React.FC<TargetDatabasesProps> = ({ databases }) => {
                             flexShrink: 0, 
                             display: 'flex', 
                             alignItems: 'center',
-                            color: '#1f2937',
+                            color: '#262d34',
                             fontWeight: 500,
                             fontSize: '13px',
                             paddingTop: '2px'
                         }}>
-                            <ClusterOutlined style={{ marginRight: '6px', color: '#1890ff' }} />
+                            <ClusterOutlined style={{ marginRight: '6px', color: '#2f6feb' }} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={instanceName}>
                                 {instanceName}
                             </span>
                         </div>
                         <div style={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
                             {dbs.map(dbName => (
-                                <Tag key={dbName} title={dbName} style={{ margin: 0, border: '1px solid #e5e7eb', background: '#f9fafb', color: '#374151' }}>
-                                    <DatabaseOutlined style={{ marginRight: '4px', color: '#9ca3af' }} />
+                                <Tag key={dbName} title={dbName} style={{ margin: 0, border: '1px solid #e3e6ea', background: '#f7f8fa', color: '#3b434c' }}>
+                                    <DatabaseOutlined style={{ marginRight: '4px', color: '#9aa2ad' }} />
                                     {dbName}
                                 </Tag>
                             ))}

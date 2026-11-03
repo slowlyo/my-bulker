@@ -68,22 +68,22 @@ const ExecutionStats: React.FC<ExecutionStatsProps> = ({ stats }) => {
                 {/* 底部明细数量统计 */}
                 <div className="grid grid-cols-4 gap-2 pt-1 border-t border-slate-100 text-xs text-slate-500">
                     <div>
-                        <span className="text-neutral-400 block scale-90 origin-left">总计</span>
-                        <span className="font-semibold text-neutral-800 font-mono">{data.total}</span>
+                        <span className="text-slate-400 block scale-90 origin-left">总计</span>
+                        <span className="font-semibold text-slate-800 font-mono">{data.total}</span>
                     </div>
                     <div>
-                        <span className="text-neutral-400 block scale-90 origin-left">成功</span>
+                        <span className="text-slate-400 block scale-90 origin-left">成功</span>
                         <span className="font-semibold text-emerald-600 font-mono">{data.completed}</span>
                     </div>
                     <div>
-                        <span className="text-neutral-400 block scale-90 origin-left">失败</span>
-                        <span className={`font-semibold font-mono ${hasFailure ? 'text-rose-600' : 'text-neutral-400'}`}>
+                        <span className="text-slate-400 block scale-90 origin-left">失败</span>
+                        <span className={`font-semibold font-mono ${hasFailure ? 'text-rose-600' : 'text-slate-400'}`}>
                             {data.failed}
                         </span>
                     </div>
                     <div>
-                        <span className="text-neutral-400 block scale-90 origin-left">待执行</span>
-                        <span className="font-semibold text-neutral-500 font-mono">{data.pending}</span>
+                        <span className="text-slate-400 block scale-90 origin-left">待执行</span>
+                        <span className="font-semibold text-slate-500 font-mono">{data.pending}</span>
                     </div>
                 </div>
             </div>

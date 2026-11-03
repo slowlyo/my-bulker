@@ -106,6 +106,11 @@ func EnsureUniqueHeaders(headers []string) []string {
 	return result
 }
 
+// DetectStatementType 识别一条 SQL 的主语句类型（SELECT/UPDATE/DELETE 等），供列表页展示类型分布。
+func DetectStatementType(sql string) string {
+	return detectResultStatementKeyword(sql)
+}
+
 // detectResultStatementKeyword 识别最外层主语句类型，避免把 DML 子查询当查询结果处理。
 func detectResultStatementKeyword(sql string) string {
 	keyword := strings.ToUpper(firstKeyword(sql))

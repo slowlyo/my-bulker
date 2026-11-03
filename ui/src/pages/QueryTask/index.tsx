@@ -12,6 +12,26 @@ type FavoriteFilter = 'all' | 'favorites';
 type HistoryTabKey = 'quick-query' | 'task-history';
 type StatusFilter = 'all' | 0 | 1 | 2 | 3;
 
+// SQL 语句类型对应的标签配色，按读/写/结构变更/查看分类，未知类型退化到中性灰
+const SQL_TYPE_STYLES: Record<string, string> = {
+    SELECT: 'bg-blue-50 text-blue-700 border-blue-200/70',
+    INSERT: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+    UPDATE: 'bg-amber-50 text-amber-700 border-amber-200/70',
+    DELETE: 'bg-rose-50 text-rose-700 border-rose-200/70',
+    REPLACE: 'bg-teal-50 text-teal-700 border-teal-200/70',
+    CREATE: 'bg-violet-50 text-violet-700 border-violet-200/70',
+    ALTER: 'bg-indigo-50 text-indigo-700 border-indigo-200/70',
+    DROP: 'bg-red-50 text-red-700 border-red-200/70',
+    TRUNCATE: 'bg-orange-50 text-orange-700 border-orange-200/70',
+    RENAME: 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200/70',
+    SHOW: 'bg-cyan-50 text-cyan-700 border-cyan-200/70',
+    DESC: 'bg-cyan-50 text-cyan-700 border-cyan-200/70',
+    DESCRIBE: 'bg-cyan-50 text-cyan-700 border-cyan-200/70',
+    EXPLAIN: 'bg-cyan-50 text-cyan-700 border-cyan-200/70',
+    WITH: 'bg-blue-50 text-blue-700 border-blue-200/70',
+};
+const SQL_TYPE_DEFAULT_STYLE = 'bg-slate-100 text-slate-600 border-slate-200';
+
 
 
 const QueryTaskPage: React.FC = () => {
@@ -20,7 +40,9 @@ const QueryTaskPage: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [selectedRowKeys, setSelectedRowKeys] = useState<React.Key[]>([]);
     const [favoriteFilter, setFavoriteFilter] = useState<FavoriteFilter>('all');
-    const [activeTab, setActiveTab] = useState<HistoryTabKey>('quick-query');
+    // 当前页签跟随地址栏 tab 参数，从详情页返回时才能停在离开前的页签
+    const [activeTab, setActiveTab] = useState<HistoryTabKey>(() =>
+        new URLSearchParams(location.search).get('tab') === 'task-history' ? 'task-history' : 'quick-query');
 
     // 解析 URL 参数，兼容首页跳转的创建动作和收藏筛选动作。
     useEffect(() => {
@@ -41,9 +63,15 @@ const QueryTaskPage: React.FC = () => {
         }
     }, [location.search]);
 
-    // 跳转到详情页，保证创建后和历史查看的路径一致。
+    // 跳转到详情页，带上来源页签，返回时才能回到原来的列表
     const handleViewDetail = (record: QueryTaskInfo) => {
-        history.push(`/query-task/detail/${record.id}`);
+        history.push(`/query-task/detail/${record.id}?from=${activeTab}`);
+    };
+
+    // 切换页签时同步地址栏，刷新或从详情返回都能停在同一页签
+    const handleTabChange = (key: string) => {
+        setActiveTab(key as HistoryTabKey);
+        history.replace(`/query-task?tab=${key}`);
     };
 
     // 创建任务后直接进入详情，减少二次点击。
@@ -150,6 +178,33 @@ const QueryTaskPage: React.FC = () => {
             ),
         },
         {
+            title: 'SQL 类型',
+            dataIndex: 'sql_types',
+            width: 200,
+            search: false,
+            // 展示任务内各类 SQL 语句的条数，便于快速判断任务性质
+            render: (_, record) => {
+                const entries = Object.entries(record.sql_types || {});
+                // 无 SQL 记录时展示占位符，避免出现空白单元格
+                if (entries.length === 0) {
+                    return <span className="text-slate-300 text-xs">-</span>;
+                }
+                return (
+                    <div className="flex flex-wrap gap-1">
+                        {entries.map(([type, count]) => (
+                            <span
+                                key={type}
+                                className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-mono ${SQL_TYPE_STYLES[type] || SQL_TYPE_DEFAULT_STYLE}`}
+                            >
+                                {type}
+                                <span className="text-slate-400">×{count}</span>
+                            </span>
+                        ))}
+                    </div>
+                );
+            },
+        },
+        {
             title: '状态',
             dataIndex: 'status',
             width: 100,
@@ -216,14 +271,14 @@ const QueryTaskPage: React.FC = () => {
                             <div
                                 style={{
                                     flex: record.completed_dbs,
-                                    background: allSuccess ? '#10b981' : '#1677ff',
+                                    background: allSuccess ? '#10b981' : '#2f6feb',
                                 }}
                             />
                             {hasFailure ? (
                                 <div style={{ flex: record.failed_dbs, background: '#ef4444' }} />
                             ) : null}
                             {pendingDbs > 0 ? (
-                                <div style={{ flex: pendingDbs, background: '#e2e8f0' }} />
+                                <div style={{ flex: pendingDbs, background: '#e3e6ea' }} />
                             ) : null}
                         </div>
                         {hasFailure ? (
@@ -272,7 +327,7 @@ const QueryTaskPage: React.FC = () => {
         <PageContainer ghost>
             <Tabs
                 activeKey={activeTab}
-                onChange={(key) => setActiveTab(key as HistoryTabKey)}
+                onChange={handleTabChange}
                 destroyInactiveTabPane
                 items={[
                     {
@@ -370,7 +425,7 @@ const QueryTaskPage: React.FC = () => {
                                     };
                                 }}
                                 columns={columns}
-                                scroll={{ x: 980 }}
+                                scroll={{ x: 1180 }}
                                 pagination={{
                                     showSizeChanger: true,
                                     pageSizeOptions: ['10', '20', '50', '100'],

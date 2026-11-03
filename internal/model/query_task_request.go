@@ -39,6 +39,8 @@ type QueryTaskResponse struct {
 	CompletedAt   *time.Time `json:"completed_at"`
 	Description   string     `json:"description"`
 	IsFavorite    bool       `json:"is_favorite"`
+	// SQLTypes 任务内 SQL 语句的类型分布，键为语句类型，值为条数
+	SQLTypes map[string]int `json:"sql_types"`
 }
 
 // QueryTaskListResponse 查询任务列表响应

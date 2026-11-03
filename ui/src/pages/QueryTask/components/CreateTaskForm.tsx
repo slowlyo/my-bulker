@@ -453,7 +453,7 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
                             <Card
                                 title="任务与执行目标"
                                 bordered={false}
-                                styles={{ header: { fontWeight: 600, borderBottom: '1px solid #f1f5f9' }, body: { padding: '20px' } }}
+                                styles={{ header: { fontWeight: 600, borderBottom: '1px solid #f0f2f4' }, body: { padding: '20px' } }}
                                 className="border border-slate-200 rounded-lg shadow-xs h-full"
                             >
                                 <Form.Item
@@ -472,7 +472,7 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
                                                 <Button
                                                     type="text"
                                                     size="small"
-                                                    icon={<ReloadOutlined className="text-neutral-400 hover:text-neutral-700" />}
+                                                    icon={<ReloadOutlined className="text-slate-400 hover:text-slate-700" />}
                                                     onClick={handleRefreshTaskName}
                                                 />
                                             </Tooltip>
@@ -495,7 +495,7 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
                                     />
                                 </Form.Item>
 
-                                <div className="h-px bg-neutral-100 my-4" />
+                                <div className="h-px bg-slate-100 my-4" />
 
                                 <Form.Item
                                     name="instance_ids"
@@ -562,7 +562,7 @@ const CreateTaskForm: React.FC<CreateTaskFormProps> = ({
                             <Card
                                 title="SQL 查询语句"
                                 bordered={false}
-                                styles={{ header: { fontWeight: 600, borderBottom: '1px solid #f1f5f9' }, body: { padding: '20px', display: 'flex', flexDirection: 'column', height: 'calc(100% - 56px)' } }}
+                                styles={{ header: { fontWeight: 600, borderBottom: '1px solid #f0f2f4' }, body: { padding: '20px', display: 'flex', flexDirection: 'column', height: 'calc(100% - 56px)' } }}
                                 className="border border-slate-200 rounded-lg shadow-xs h-full"
                                 extra={
                                     <Button

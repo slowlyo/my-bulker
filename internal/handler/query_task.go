@@ -350,8 +350,8 @@ func (h *QueryTaskHandler) ExportSQLResult(c *fiber.Ctx) error {
 		return response.Internal(c, "刷新CSV写入器失败: "+err.Error())
 	}
 
-	// 设置响应头并发送文件
-	fileName := fmt.Sprintf("task_%d_sql_%d_results.csv", sqlRec.TaskID, sqlRec.ID)
+	// 设置响应头并发送文件；文件名与界面上的 SQL 序号保持一致
+	fileName := fmt.Sprintf("SQL_%d_results.csv", sqlRec.SQLOrder)
 	c.Set(fiber.HeaderContentDisposition, "attachment; filename="+fileName)
 	c.Set(fiber.HeaderContentType, "text/csv")
 

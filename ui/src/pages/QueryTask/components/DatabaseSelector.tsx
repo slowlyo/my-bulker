@@ -184,28 +184,28 @@ const DatabaseSelector: React.FC<DatabaseSelectorProps> = ({
                 maxTagCount="responsive"
             />
 
-            <div className="flex items-center justify-between text-xs text-neutral-500 pt-0.5">
+            <div className="flex items-center justify-between text-xs text-slate-500 pt-0.5">
                 <div className="flex items-center gap-1.5">
                     <Button
                         size="small"
                         type="text"
                         onClick={handleSelectAll}
-                        className="h-6 px-1.5 text-xs text-neutral-700 hover:text-neutral-900"
+                        className="h-6 px-1.5 text-xs text-slate-700 hover:text-slate-900"
                     >
                         全选
                     </Button>
-                    <span className="text-neutral-300">|</span>
+                    <span className="text-slate-300">|</span>
                     <Button
                         size="small"
                         type="text"
                         onClick={handleInvertSelection}
-                        className="h-6 px-1.5 text-xs text-neutral-700 hover:text-neutral-900"
+                        className="h-6 px-1.5 text-xs text-slate-700 hover:text-slate-900"
                     >
                         反选
                     </Button>
                 </div>
                 <div>
-                    <Tag bordered={false} className="mr-0 text-xs bg-neutral-100 text-neutral-600">
+                    <Tag bordered={false} className="mr-0 text-xs bg-slate-100 text-slate-600">
                         已选 {value.length} / {databases.length}
                     </Tag>
                 </div>

@@ -72,7 +72,7 @@ export async function runQueryTask(id: number) {
 }
 
 /** 查询SQL结果表 GET /api/query-tasks/sqls/${sqlId}/results */
-export async function getQueryTaskSQLResult(sqlId: number, params?: { page?: number; page_size?: number; instance_id?: string; database_name?: string }) {
+export async function getQueryTaskSQLResult(sqlId: number, params?: { page?: number; page_size?: number; instance_id?: string; database_name?: string; order_by?: string; order?: string } & Record<string, any>) {
     return request<any>(`/api/query-tasks/sqls/${sqlId}/results`, {
         method: 'GET',
         params,

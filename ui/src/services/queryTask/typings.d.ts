@@ -32,6 +32,8 @@ export interface QueryTaskInfo {
     completed_at?: string;
     description: string;
     is_favorite: boolean;
+    // 任务内 SQL 语句类型分布，键为语句类型，值为条数
+    sql_types?: Record<string, number>;
 }
 
 // 创建查询任务相关类型

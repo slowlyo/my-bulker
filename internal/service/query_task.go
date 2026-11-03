@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"my-bulker/internal/model"
+	"my-bulker/internal/pkg/sql_parse"
 
 	"gorm.io/gorm"
 )
@@ -108,6 +109,33 @@ func (s *QueryTaskService) List(ctx context.Context, req *model.QueryTaskListReq
 			Description:   task.Description,
 			IsFavorite:    task.IsFavorite,
 		}
+	}
+
+	// 一次性查出本页所有任务的 SQL，用于统计语句类型分布，避免逐条查询
+	taskIDs := make([]uint, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.ID)
+	}
+	type sqlTypeRow struct {
+		TaskID     uint
+		SQLContent string
+	}
+	var sqlRows []sqlTypeRow
+	if len(taskIDs) > 0 {
+		s.db.Model(&model.QueryTaskSQL{}).
+			Select("task_id, sql_content").
+			Where("task_id IN ?", taskIDs).
+			Find(&sqlRows)
+	}
+	typesByTask := make(map[uint]map[string]int, len(taskIDs))
+	for _, row := range sqlRows {
+		if typesByTask[row.TaskID] == nil {
+			typesByTask[row.TaskID] = make(map[string]int)
+		}
+		typesByTask[row.TaskID][sql_parse.DetectStatementType(row.SQLContent)]++
+	}
+	for i := range items {
+		items[i].SQLTypes = typesByTask[items[i].ID]
 	}
 
 	return &model.QueryTaskListResponse{

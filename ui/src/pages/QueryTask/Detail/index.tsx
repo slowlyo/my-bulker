@@ -143,9 +143,10 @@ const QueryTaskDetailPage: React.FC = () => {
         3: { text: '失败', color: 'error' },
     };
 
-    // 返回列表页
+    // 返回列表页，带回来源页签，避免回到快速查询打断浏览历史的节奏
     const handleBack = () => {
-        history.push('/query-task');
+        const from = new URLSearchParams(location.search).get('from');
+        history.push(from === 'task-history' ? '/query-task?tab=task-history' : '/query-task');
     };
 
     if (loading) {
@@ -174,11 +175,11 @@ const QueryTaskDetailPage: React.FC = () => {
 
     const statusColor = (status: number) => {
         switch (status) {
-            case 0: return '#d9d9d9'; // 待执行
-            case 1: return '#1890ff'; // 执行中
-            case 2: return '#52c41a'; // 成功
-            case 3: return '#ff4d4f'; // 失败
-            default: return '#d9d9d9';
+            case 0: return '#9aa2ad'; // 待执行
+            case 1: return '#2f6feb'; // 执行中
+            case 2: return '#10b981'; // 成功
+            case 3: return '#ef4444'; // 失败
+            default: return '#9aa2ad';
         }
     };
     const statusText = (status: number) => {
@@ -314,7 +315,7 @@ const QueryTaskDetailPage: React.FC = () => {
                 tabBarStyle={{ 
                     marginBottom: 16,
                     paddingLeft: 2,
-                    borderBottom: '1px solid #f0f0f0' 
+                    borderBottom: '1px solid #eef0f3' 
                 }}
                 onChange={(key) => {
                     setActiveTab(key);

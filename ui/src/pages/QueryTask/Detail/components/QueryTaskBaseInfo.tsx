@@ -63,52 +63,52 @@ const QueryTaskBaseInfo: React.FC<QueryTaskBaseInfoProps> = ({ task, status }) =
                     </Tag>
                 </div>
                 {task.started_at && (
-                    <div className="flex items-center gap-1.5 text-xs text-neutral-500 font-mono">
-                        <ClockCircleOutlined className="text-neutral-400" />
-                        <span>执行耗时: <strong className="text-neutral-800 font-semibold">{durationText}</strong></span>
+                    <div className="flex items-center gap-1.5 text-xs text-slate-500 font-mono">
+                        <ClockCircleOutlined className="text-slate-400" />
+                        <span>执行耗时: <strong className="text-slate-800 font-semibold">{durationText}</strong></span>
                     </div>
                 )}
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">任务名称</span>
-                    <span className="text-sm font-medium text-neutral-800 truncate" title={task.task_name}>
+                    <span className="text-xs text-slate-400">任务名称</span>
+                    <span className="text-sm font-medium text-slate-800 truncate" title={task.task_name}>
                         {task.task_name}
                     </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">任务描述</span>
-                    <span className="text-sm text-neutral-700 truncate" title={task.description || '-'}>
+                    <span className="text-xs text-slate-400">任务描述</span>
+                    <span className="text-sm text-slate-700 truncate" title={task.description || '-'}>
                         {task.description || '-'}
                     </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">创建时间</span>
-                    <span className="text-sm text-neutral-700 font-mono">
+                    <span className="text-xs text-slate-400">创建时间</span>
+                    <span className="text-sm text-slate-700 font-mono">
                         {formatDateTime(task.created_at)}
                     </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">开始时间</span>
-                    <span className="text-sm text-neutral-700 font-mono">
+                    <span className="text-xs text-slate-400">开始时间</span>
+                    <span className="text-sm text-slate-700 font-mono">
                         {task.started_at ? formatDateTime(task.started_at) : '-'}
                     </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">完成时间</span>
-                    <span className="text-sm text-neutral-700 font-mono">
+                    <span className="text-xs text-slate-400">完成时间</span>
+                    <span className="text-sm text-slate-700 font-mono">
                         {task.completed_at ? formatDateTime(task.completed_at) : '-'}
                     </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                    <span className="text-xs text-neutral-400">总耗时</span>
-                    <span className="text-sm font-semibold text-neutral-800 font-mono">
+                    <span className="text-xs text-slate-400">总耗时</span>
+                    <span className="text-sm font-semibold text-slate-800 font-mono">
                         {durationText}
                     </span>
                 </div>

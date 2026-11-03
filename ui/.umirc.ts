@@ -7,30 +7,35 @@ export default defineConfig({
         configProvider: {},
         theme: {
             token: {
-                // 保留 antd 经典科技蓝主题色，提供清爽的高亮与选中交互
-                colorPrimary: "#1677ff",
+                // 主色收敛为低饱和靛蓝(#2f6feb)，比 antd 默认蓝沉一档，长时间盯屏不刺眼
+                colorPrimary: "#2f6feb",
                 // 适度加大全局圆角尺寸，提升整体精致感与现代感
                 borderRadius: 8,
                 borderRadiusLG: 12,
                 borderRadiusSM: 6,
                 borderRadiusXS: 4,
                 colorBgContainer: "#ffffff",
-                // 主边框采用标准中性灰 slate-200（#e2e8f0），清晰且不深重
-                colorBorder: "#e2e8f0",
+                // 正文三级灰统一到冷雾灰系，去掉旧 slate 的蓝调
+                colorText: "#141a21",
+                colorTextSecondary: "#4f5862",
+                colorTextTertiary: "#6d7681",
+                colorTextQuaternary: "#9aa2ad",
+                // 主边框采用冷灰(#e3e6ea)，清晰且不深重
+                colorBorder: "#e3e6ea",
                 // 次级边框与表格行线条采用更柔和的微灰
-                colorBorderSecondary: "#edf0f4",
+                colorBorderSecondary: "#eef0f3",
                 // 内部分割线采用柔和微灰
-                colorSplit: "#edf0f4",
+                colorSplit: "#eef0f3",
             },
             components: {
                 // 卡片内置边框与圆角设置
                 Card: {
-                    colorBorderSecondary: "#e2e8f0",
+                    colorBorderSecondary: "#e3e6ea",
                     borderRadiusLG: 12,
                 },
                 // 表格边框与圆角
                 Table: {
-                    colorBorderSecondary: "#edf0f4",
+                    colorBorderSecondary: "#eef0f3",
                     borderRadius: 8,
                 },
                 // 按钮圆角微调

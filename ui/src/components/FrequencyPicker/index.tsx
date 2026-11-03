@@ -89,8 +89,8 @@ const FrequencyPicker: React.FC<FrequencyPickerProps> = ({ value = 0, onChange }
       size="small" 
       styles={{ body: { padding: '12px' } }}
       style={{ 
-        background: '#fafafa',
-        border: '1px solid #f0f0f0',
+        background: '#f7f8fa',
+        border: '1px solid #eef0f3',
         borderRadius: '8px'
       }}
     >
@@ -115,7 +115,7 @@ const FrequencyPicker: React.FC<FrequencyPickerProps> = ({ value = 0, onChange }
             padding: '12px', 
             background: '#fff', 
             borderRadius: '6px',
-            border: '1px solid #f0f0f0'
+            border: '1px solid #eef0f3'
           }}>
             <Space direction="vertical" style={{ width: '100%' }} size={12}>
               <Space wrap>
@@ -190,8 +190,8 @@ const FrequencyPicker: React.FC<FrequencyPickerProps> = ({ value = 0, onChange }
               <div style={{ 
                 marginTop: '4px',
                 padding: '4px 8px',
-                background: '#f6ffed',
-                border: '1px solid #b7eb8f',
+                background: '#ecfdf5',
+                border: '1px solid #a7f3d0',
                 borderRadius: '4px',
                 display: 'inline-block'
               }}>

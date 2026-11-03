@@ -131,32 +131,32 @@ export const layout = () => {
                 </Tooltip>,
             ];
         },
-        // 采用标准控制台浅灰背景(#f1f5f9)，拉开与纯白侧边栏(#ffffff)及卡片的视觉对比度
+        // 画布用低饱和冷雾灰(#eef1f5)，纯白侧栏与卡片浮在其上，层级靠明度差而不是重色块
         token: {
-            bgLayout: "#f1f5f9",
+            bgLayout: "#eef1f5",
             header: {
                 colorBgHeader: "#ffffff",
-                colorHeaderTitle: "#0f172a",
+                colorHeaderTitle: "#141a21",
                 colorMenuItemDivider: "transparent",
                 colorBorderBottom: "transparent",
                 colorSplit: "transparent",
-                colorTextMenu: "#475569",
-                colorTextMenuHover: "#1677ff",
-                colorTextMenuSelected: "#1677ff",
-                colorBgMenuItemSelected: "#e6f4ff",
+                colorTextMenu: "#4f5862",
+                colorTextMenuHover: "#2f6feb",
+                colorTextMenuSelected: "#2f6feb",
+                colorBgMenuItemSelected: "#eef3fe",
                 heightLayoutHeader: 52,
             },
             sider: {
-                // 纯白侧边栏搭配清晰边框，与页面背景色形成明确层级
+                // 纯白侧栏配一道弱边框，和雾灰画布形成明确但不割裂的分界
                 colorMenuBackground: "#ffffff",
-                colorMenuItemDivider: "#f1f5f9",
-                colorBorderRight: "#e2e8f0",
-                colorTextMenu: "#334155",
-                colorTextMenuHover: "#1677ff",
-                colorTextMenuSelected: "#1677ff",
-                colorBgMenuItemHover: "#f1f5f9",
-                colorBgMenuItemSelected: "#e6f4ff",
-                colorTextMenuItemHover: "#1677ff",
+                colorMenuItemDivider: "#f0f2f4",
+                colorBorderRight: "#e3e6ea",
+                colorTextMenu: "#3b434c",
+                colorTextMenuHover: "#2f6feb",
+                colorTextMenuSelected: "#2f6feb",
+                colorBgMenuItemHover: "#f0f2f4",
+                colorBgMenuItemSelected: "#eef3fe",
+                colorTextMenuItemHover: "#2f6feb",
             },
             pageContainer: {
                 paddingBlockPageContainerContent: 16,

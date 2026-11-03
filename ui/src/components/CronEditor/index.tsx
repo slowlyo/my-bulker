@@ -132,7 +132,7 @@ const CronEditor: React.FC<CronEditorProps> = ({ value, onChange }) => {
         {type === 'day' && (
           <div style={{ marginTop: 16 }}>
             <Divider plain><Text type="secondary" style={{ fontSize: 12 }}>特殊值说明</Text></Divider>
-            <ul style={{ fontSize: 12, color: '#888', paddingLeft: 20 }}>
+            <ul style={{ fontSize: 12, color: '#6d7681', paddingLeft: 20 }}>
               <li>L: 月份的最后一天</li>
               <li>LW: 月份里的最后一个工作日</li>
               <li>1,15: 指定多天（请在输入框手动编辑）</li>
@@ -155,7 +155,7 @@ const CronEditor: React.FC<CronEditorProps> = ({ value, onChange }) => {
   return (
     <Card size="small" bordered style={{ width: '100%' }}>
       <div style={{ display: 'flex' }}>
-        <div style={{ flex: 1, paddingRight: 16, borderRight: '1px solid #f0f0f0' }}>
+        <div style={{ flex: 1, paddingRight: 16, borderRight: '1px solid #eef0f3' }}>
           <Text strong>参数设定</Text>
           <Tabs
             size="small"
@@ -164,9 +164,9 @@ const CronEditor: React.FC<CronEditorProps> = ({ value, onChange }) => {
             items={tabItems}
             style={{ marginTop: 8 }}
           />
-          <div style={{ marginTop: 16, padding: '12px', background: '#fafafa', borderRadius: 4 }}>
+          <div style={{ marginTop: 16, padding: '12px', background: '#f7f8fa', borderRadius: 4 }}>
             <CustomText strong block style={{ marginBottom: 4 }}>Cron 表达式:</CustomText>
-            <code style={{ fontSize: 16, color: '#1890ff', letterSpacing: 1 }}>{cronValue}</code>
+            <code style={{ fontSize: 16, color: '#2f6feb', letterSpacing: 1 }}>{cronValue}</code>
           </div>
         </div>
         <div style={{ width: 220, paddingLeft: 16 }}>
