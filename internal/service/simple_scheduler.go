@@ -4,6 +4,8 @@ import (
 	"log"
 	"my-bulker/internal/model"
 	"my-bulker/internal/pkg/database"
+	"strconv"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -48,63 +50,48 @@ func (s *SimpleSchedulerService) runScheduledSyncs() {
 	s.syncInstances()
 }
 
-// IsScheduled 检查任务是否达到运行时间
-func IsScheduled(syncInterval int, lastRunAt *time.Time) bool {
-	if syncInterval == 0 {
-		return false
+// autoSyncInterval 读取系统级自动同步间隔（分钟），0 表示关闭
+func (s *SimpleSchedulerService) autoSyncInterval() int {
+	value, err := NewConfigService().GetConfig("auto_sync_interval")
+	if err != nil {
+		return 0
 	}
-
-	now := time.Now()
-
-	// 固定时间执行 (syncInterval < 0)
-	// 存储格式为: -(h * 60 + m + 1)
-	if syncInterval < 0 {
-		totalMinutes := -syncInterval - 1
-		h := totalMinutes / 60
-		m := totalMinutes % 60
-
-		// 计算今天的执行时间点
-		todayRunTime := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, now.Location())
-
-		// 如果今天已经运行过，则检查是否到了明天的执行时间
-		if lastRunAt != nil {
-			// 如果上次运行时间在今天执行时间之后，说明今天已经运行过了
-			if lastRunAt.After(todayRunTime) || lastRunAt.Equal(todayRunTime) {
-				return false
-			}
-		}
-
-		// 如果当前时间已经过了今天的执行时间点，则可以执行
-		return now.After(todayRunTime) || now.Equal(todayRunTime)
+	interval, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || interval < 0 {
+		return 0
 	}
-
-	// 间隔时间执行 (syncInterval > 0)
-	if lastRunAt == nil {
-		return true
-	}
-	return lastRunAt.Add(time.Duration(syncInterval) * time.Minute).Before(now)
+	return interval
 }
 
 func (s *SimpleSchedulerService) syncInstances() {
+	interval := s.autoSyncInterval()
+	if interval <= 0 {
+		return
+	}
+
 	var instances []model.Instance
-	if err := s.db.Where("sync_interval != 0").Find(&instances).Error; err != nil {
+	if err := s.db.Find(&instances).Error; err != nil {
 		log.Printf("ERROR: Failed to get instances for scheduled sync: %v", err)
 		return
 	}
 
+	now := time.Now()
 	for _, instance := range instances {
-		if IsScheduled(instance.SyncInterval, instance.LastSyncAt) {
-			go func(inst model.Instance) {
-				err := s.instanceService.SyncDatabases([]uint{inst.ID})
-				if err != nil {
-					log.Printf("ERROR: Scheduled sync failed for instance %s: %v", inst.Name, err)
-				}
-				now := time.Now()
-				updateData := map[string]interface{}{"last_sync_at": &now}
-				if err := s.db.Model(&model.Instance{}).Where("id = ?", inst.ID).Updates(updateData).Error; err != nil {
-					log.Printf("ERROR: Failed to update last_sync_at for instance '%s' (ID: %d): %v", inst.Name, inst.ID, err)
-				}
-			}(instance)
+		// 上次同步时间未超过间隔时跳过
+		if instance.LastSyncAt != nil &&
+			instance.LastSyncAt.Add(time.Duration(interval)*time.Minute).After(now) {
+			continue
 		}
+		go func(inst model.Instance) {
+			err := s.instanceService.SyncDatabases([]uint{inst.ID})
+			if err != nil {
+				log.Printf("ERROR: Scheduled sync failed for instance %s: %v", inst.Name, err)
+			}
+			syncedAt := time.Now()
+			updateData := map[string]interface{}{"last_sync_at": &syncedAt}
+			if err := s.db.Model(&model.Instance{}).Where("id = ?", inst.ID).Updates(updateData).Error; err != nil {
+				log.Printf("ERROR: Failed to update last_sync_at for instance '%s' (ID: %d): %v", inst.Name, inst.ID, err)
+			}
+		}(instance)
 	}
 }

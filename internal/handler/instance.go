@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"my-bulker/internal/model"
+	"my-bulker/internal/pkg/i18n"
 	"my-bulker/internal/pkg/response"
 	"my-bulker/internal/service"
 	"strconv"
@@ -226,5 +227,10 @@ func (h *InstanceHandler) ImportInstances(c *fiber.Ctx) error {
 		return response.Internal(c, fmt.Sprintf("导入失败: %v", err))
 	}
 
+	// 逐条失败原因是服务层拼接的中文，按当前语言翻译后再返回
+	lang := i18n.LangOf(c)
+	for i, message := range summary.Errors {
+		summary.Errors[i] = i18n.Message(lang, message)
+	}
 	return response.Success(c, summary)
 }

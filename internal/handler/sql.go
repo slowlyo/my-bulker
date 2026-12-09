@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"my-bulker/internal/pkg/i18n"
 	"my-bulker/internal/pkg/response"
 	"my-bulker/internal/pkg/sql_parse"
 
@@ -22,18 +23,19 @@ func (h *SQLHandler) Validate(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil || req.SQL == "" {
 		return response.Invalid(c, "参数错误")
 	}
+	lang := i18n.LangOf(c)
 	stmts, err := sql_parse.SplitSQLStatements(req.SQL)
 	if err != nil {
 		return response.Success(c, fiber.Map{
 			"valid": false,
-			"error": err.Error(),
+			"error": i18n.Message(lang, err.Error()),
 		})
 	}
 	for _, stmt := range stmts {
 		if err := sql_parse.ValidateStatement(stmt); err != nil {
 			return response.Success(c, fiber.Map{
 				"valid": false,
-				"error": err.Error(),
+				"error": i18n.Message(lang, err.Error()),
 			})
 		}
 	}

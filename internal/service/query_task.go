@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"my-bulker/internal/model"
@@ -71,6 +72,21 @@ func (s *QueryTaskService) List(ctx context.Context, req *model.QueryTaskListReq
 	}
 	if req.IsFavorite != nil {
 		query = query.Where("is_favorite = ?", *req.IsFavorite)
+	}
+	// SQL 类型由语句内容识别得出，这里先算出包含该类型语句的任务集合再参与分页
+	if req.SQLType != "" {
+		var sqlRows []struct {
+			TaskID     uint
+			SQLContent string
+		}
+		s.db.Model(&model.QueryTaskSQL{}).Select("task_id, sql_content").Find(&sqlRows)
+		matched := make([]uint, 0)
+		for _, row := range sqlRows {
+			if strings.EqualFold(sql_parse.DetectStatementType(row.SQLContent), req.SQLType) {
+				matched = append(matched, row.TaskID)
+			}
+		}
+		query = query.Where("id IN ?", matched)
 	}
 
 	// 应用排序条件

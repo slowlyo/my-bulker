@@ -23,6 +23,7 @@ type DefaultConfig struct {
 	MaxConn         int
 	Concurrency     int
 	QueryTimeoutSec int
+	AutoSyncMinutes int
 }
 
 // DefaultConfigValues 默认配置实例
@@ -30,13 +31,15 @@ var DefaultConfigValues = DefaultConfig{
 	MaxConn:         100,
 	Concurrency:     50,
 	QueryTimeoutSec: 300,
+	AutoSyncMinutes: 60,
 }
 
 // ToMap 转为 map[string]string
 func (c DefaultConfig) ToMap() map[string]string {
 	return map[string]string{
-		"max_conn":          fmt.Sprintf("%d", c.MaxConn),
-		"concurrency":       fmt.Sprintf("%d", c.Concurrency),
-		"query_timeout_sec": fmt.Sprintf("%d", c.QueryTimeoutSec),
+		"max_conn":           fmt.Sprintf("%d", c.MaxConn),
+		"concurrency":        fmt.Sprintf("%d", c.Concurrency),
+		"query_timeout_sec":  fmt.Sprintf("%d", c.QueryTimeoutSec),
+		"auto_sync_interval": fmt.Sprintf("%d", c.AutoSyncMinutes),
 	}
 }

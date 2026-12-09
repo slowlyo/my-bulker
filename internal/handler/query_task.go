@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"my-bulker/internal/model"
 	"my-bulker/internal/pkg/database"
+	"my-bulker/internal/pkg/i18n"
 	"my-bulker/internal/pkg/response"
 	"my-bulker/internal/service"
 	"strconv"
@@ -136,6 +137,7 @@ func (h *QueryTaskHandler) GetSQLExecutions(c *fiber.Ctx) error {
 		return response.Internal(c, "获取SQL执行明细失败")
 	}
 
+	localizeExecutions(c, sqls)
 	return response.Success(c, sqls)
 }
 
@@ -413,4 +415,21 @@ func (h *QueryTaskHandler) BatchDeleteTasks(c *fiber.Ctx) error {
 	}
 
 	return response.Ok(c, "批量删除成功")
+}
+
+// localizeExecutions 按请求语言翻译执行错误；执行记录入库时保存的是中文原文
+func localizeExecutions(c *fiber.Ctx, sqls []map[string]interface{}) {
+	lang := i18n.LangOf(c)
+	for _, sql := range sqls {
+		executions, ok := sql["executions"].([]map[string]interface{})
+		if !ok {
+			continue
+		}
+		for _, execution := range executions {
+			message, ok := execution["error_message"].(string)
+			if ok && message != "" {
+				execution["error_message"] = i18n.Message(lang, message)
+			}
+		}
+	}
 }

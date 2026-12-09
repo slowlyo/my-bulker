@@ -1,6 +1,8 @@
 package response
 
 import (
+	"my-bulker/internal/pkg/i18n"
+
 	"github.com/gofiber/fiber/v2"
 )
 
@@ -36,7 +38,7 @@ type PageResponse struct {
 func Ok(c *fiber.Ctx, message string) error {
 	return c.Status(fiber.StatusOK).JSON(Response{
 		Code:    CodeSuccess,
-		Message: message,
+		Message: i18n.Message(i18n.LangOf(c), message),
 	})
 }
 
@@ -44,7 +46,7 @@ func Ok(c *fiber.Ctx, message string) error {
 func Fail(c *fiber.Ctx, message string) error {
 	return c.Status(fiber.StatusOK).JSON(Response{
 		Code:    CodeError,
-		Message: message,
+		Message: i18n.Message(i18n.LangOf(c), message),
 	})
 }
 
@@ -61,7 +63,7 @@ func Success(c *fiber.Ctx, data interface{}) error {
 func Error(c *fiber.Ctx, code int, message string) error {
 	return c.Status(fiber.StatusOK).JSON(Response{
 		Code:    code,
-		Message: message,
+		Message: i18n.Message(i18n.LangOf(c), message),
 	})
 }
 
@@ -127,7 +129,7 @@ func Internal(c *fiber.Ctx, message string) error {
 func Custom(c *fiber.Ctx, code int, message string, data interface{}) error {
 	return c.Status(fiber.StatusOK).JSON(Response{
 		Code:    code,
-		Message: message,
+		Message: i18n.Message(i18n.LangOf(c), message),
 		Data:    data,
 	})
 }
