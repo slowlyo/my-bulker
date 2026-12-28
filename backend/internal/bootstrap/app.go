@@ -18,6 +18,9 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 )
 
+// FrontendDistDir 是前端构建产物在嵌入式文件系统中的目录
+const FrontendDistDir = "web/dist"
+
 // NewApp 创建应用实例
 func NewApp(frontendFS embed.FS) *fiber.App {
 	// 初始化数据库
@@ -46,7 +49,7 @@ func NewApp(frontendFS embed.FS) *fiber.App {
 	router.Register(app)
 
 	// 配置静态文件服务，从嵌入的文件系统中提供服务
-	subFS, err := fs.Sub(frontendFS, "ui/dist")
+	subFS, err := fs.Sub(frontendFS, FrontendDistDir)
 	if err != nil {
 		log.Fatalf("Failed to create sub filesystem: %v", err)
 	}
