@@ -22,7 +22,7 @@ func TestUpdateServiceCheckPreview(t *testing.T) {
 	})
 
 	var requests atomic.Int32
-	expectedAsset := expectedAssetName(appmeta.RuntimeMode, runtime.GOOS, runtime.GOARCH)
+	expectedAsset := expectedAssetName(runtime.GOOS, runtime.GOARCH)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests.Add(1)
 		// 预发布通道必须读取列表，才能同时比较稳定版和预发布版。
@@ -134,45 +134,88 @@ func TestUpdateServiceRateLimit(t *testing.T) {
 	}
 }
 
-// TestExpectedAssetName 验证服务端与桌面端的发布资产命名规则。
+// TestExpectedAssetName 验证服务端的发布资产命名规则。
 func TestExpectedAssetName(t *testing.T) {
 	tests := []struct {
 		name     string
-		mode     string
 		goos     string
 		goarch   string
 		expected string
 	}{
 		{
-			name:     "server windows arm64",
-			mode:     "server",
+			name:     "windows arm64",
 			goos:     "windows",
 			goarch:   "arm64",
 			expected: "my-bulker-windows-arm64.zip",
 		},
 		{
-			name:     "desktop darwin universal",
-			mode:     "desktop",
-			goos:     "darwin",
-			goarch:   "arm64",
-			expected: "my-bulker-desktop-darwin-universal.zip",
-		},
-		{
-			name:     "desktop linux amd64",
-			mode:     "desktop",
+			name:     "linux amd64",
 			goos:     "linux",
 			goarch:   "amd64",
-			expected: "my-bulker-desktop-linux-amd64.tar.gz",
+			expected: "my-bulker-linux-amd64.tar.gz",
 		},
 	}
 
 	for _, test := range tests {
 		test := test
 		t.Run(test.name, func(t *testing.T) {
-			actual := expectedAssetName(test.mode, test.goos, test.goarch)
+			actual := expectedAssetName(test.goos, test.goarch)
 			if actual != test.expected {
 				t.Fatalf("expected %s, got %s", test.expected, actual)
 			}
 		})
+	}
+}
+
+// TestUpdateServiceFallbackToAtom 验证 API 限流时改用 Atom 订阅并构造资产地址。
+func TestUpdateServiceFallbackToAtom(t *testing.T) {
+	originalVersion := appmeta.Version
+	appmeta.Version = "v0.1.7"
+	t.Cleanup(func() {
+		appmeta.Version = originalVersion
+	})
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/releases/latest" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if r.URL.Path != "/releases.atom" {
+			t.Fatalf("unexpected request: %s", r.URL.String())
+		}
+		w.Header().Set("Content-Type", "application/atom+xml")
+		fmt.Fprint(w, `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <entry>
+    <updated>2026-09-08T01:02:25Z</updated>
+    <link rel="alternate" href="https://example.com/release"/>
+    <title>v0.1.8</title>
+  </entry>
+  <entry>
+    <updated>2026-09-08T01:02:25Z</updated>
+    <link rel="alternate" href="https://example.com/preview"/>
+    <title>v0.1.9-beta.1</title>
+  </entry>
+</feed>`)
+	}))
+	defer server.Close()
+
+	updateService := &UpdateService{
+		client:  server.Client(),
+		apiURL:  server.URL + "/releases",
+		atomURL: server.URL + "/releases.atom",
+		now:     time.Now,
+		entries: make(map[bool]updateCacheEntry),
+	}
+	info, err := updateService.Check(context.Background())
+	if err != nil {
+		t.Fatalf("fallback check failed: %v", err)
+	}
+	if info.LatestVersion != "v0.1.8" || !info.UpdateAvailable {
+		t.Fatalf("unexpected fallback info: %+v", info)
+	}
+	expectedURL := "https://github.com/slowlyo/my-bulker/releases/download/v0.1.8/" + expectedAssetName(runtime.GOOS, runtime.GOARCH)
+	if info.Recommended == nil || info.Recommended.DownloadURL != expectedURL {
+		t.Fatalf("unexpected fallback asset: %+v", info.Recommended)
 	}
 }

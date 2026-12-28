@@ -5,7 +5,7 @@ import { Toaster } from '@/components/ui/sonner'
 import QueryTaskPage from '@/pages/query-task'
 import QueryTaskDetailPage from '@/pages/query-task-detail'
 
-// 路由入口，Wails 环境用 hash 路由避免路径刷新问题
+// 路由入口，使用 hash 路由避免静态托管下刷新路径丢失
 function App() {
   return (
     <MotionConfig reducedMotion="user">

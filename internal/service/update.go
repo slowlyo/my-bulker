@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"net/http"
@@ -17,8 +18,10 @@ import (
 )
 
 const (
-	githubReleasesAPI = "https://api.github.com/repos/slowlyo/my-bulker/releases"
-	updateCacheTTL    = 10 * time.Minute
+	githubRepoURL      = "https://github.com/slowlyo/my-bulker"
+	githubReleasesAPI  = "https://api.github.com/repos/slowlyo/my-bulker/releases"
+	githubReleasesAtom = githubRepoURL + "/releases.atom"
+	updateCacheTTL     = 10 * time.Minute
 )
 
 // UpdateAsset 描述可直接下载的发布资产。
@@ -60,6 +63,18 @@ type githubAsset struct {
 	Size               int64  `json:"size"`
 }
 
+type atomFeed struct {
+	Entries []atomEntry `xml:"entry"`
+}
+
+type atomEntry struct {
+	Updated string `xml:"updated"`
+	Title   string `xml:"title"`
+	Link    struct {
+		Href string `xml:"href,attr"`
+	} `xml:"link"`
+}
+
 type updateCacheEntry struct {
 	info      UpdateInfo
 	expiresAt time.Time
@@ -69,6 +84,7 @@ type updateCacheEntry struct {
 type UpdateService struct {
 	client  *http.Client
 	apiURL  string
+	atomURL string
 	now     func() time.Time
 	mu      sync.Mutex
 	applyMu sync.Mutex
@@ -80,6 +96,7 @@ func NewUpdateService() *UpdateService {
 	return &UpdateService{
 		client:  &http.Client{Timeout: 8 * time.Second},
 		apiURL:  githubReleasesAPI,
+		atomURL: githubReleasesAtom,
 		now:     time.Now,
 		entries: make(map[bool]updateCacheEntry),
 	}
@@ -100,9 +117,13 @@ func (s *UpdateService) Check(ctx context.Context) (UpdateInfo, error) {
 	}
 
 	release, err := s.fetchRelease(ctx, includePreview)
-	// 外部 API 不可用时不缓存失败，使用户恢复网络后可以立即重试。
 	if err != nil {
-		return UpdateInfo{}, err
+		// API 限流或异常时退回无需令牌的 Releases Atom 订阅，保证版本检测可用
+		fallback, fallbackErr := s.fetchReleaseFromAtom(ctx, includePreview)
+		if fallbackErr != nil {
+			return UpdateInfo{}, err
+		}
+		release = fallback
 	}
 
 	info := buildUpdateInfo(currentVersion, includePreview, release, now)
@@ -147,6 +168,77 @@ func (s *UpdateService) fetchRelease(ctx context.Context, includePreview bool) (
 	return selected, nil
 }
 
+// fetchReleaseFromAtom 从 Releases Atom 订阅读取版本，并按发布资产命名规则构造下载地址。
+func (s *UpdateService) fetchReleaseFromAtom(ctx context.Context, includePreview bool) (githubRelease, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.atomURL, nil)
+	if err != nil {
+		return githubRelease{}, fmt.Errorf("创建版本检测请求失败: %w", err)
+	}
+	request.Header.Set("Accept", "application/atom+xml")
+	request.Header.Set("User-Agent", "my-bulker-update-checker")
+
+	response, err := s.client.Do(request)
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return githubRelease{}, errors.New("检查更新超时，请确认网络后重试")
+		}
+		return githubRelease{}, errors.New("无法连接 GitHub，请确认网络后重试")
+	}
+	defer response.Body.Close()
+	if response.StatusCode < http.StatusOK || response.StatusCode >= http.StatusMultipleChoices {
+		return githubRelease{}, fmt.Errorf("GitHub API 暂不可用（状态码 %d）", response.StatusCode)
+	}
+
+	var feed atomFeed
+	if err := xml.NewDecoder(response.Body).Decode(&feed); err != nil {
+		return githubRelease{}, errors.New("GitHub 返回的数据无法解析")
+	}
+
+	var selected githubRelease
+	for _, entry := range feed.Entries {
+		tag := strings.TrimSpace(entry.Title)
+		if !semver.IsValid(tag) {
+			continue
+		}
+		if !includePreview && semver.Prerelease(tag) != "" {
+			continue
+		}
+		if selected.TagName == "" || semver.Compare(tag, selected.TagName) > 0 {
+			publishedAt, _ := time.Parse(time.RFC3339, entry.Updated)
+			selected = githubRelease{
+				TagName:     tag,
+				HTMLURL:     entry.Link.Href,
+				PublishedAt: publishedAt,
+			}
+		}
+	}
+	if selected.TagName == "" {
+		return githubRelease{}, errors.New("GitHub 暂无可用版本")
+	}
+	selected.Assets = fallbackAssets(selected.TagName)
+	return selected, nil
+}
+
+// fallbackAssets 按发布工作流的命名生成全部可用资产及其下载地址。
+func fallbackAssets(tag string) []githubAsset {
+	names := []string{
+		"my-bulker-darwin-amd64.tar.gz",
+		"my-bulker-darwin-arm64.tar.gz",
+		"my-bulker-linux-amd64.tar.gz",
+		"my-bulker-linux-arm64.tar.gz",
+		"my-bulker-windows-amd64.zip",
+		"my-bulker-windows-arm64.zip",
+	}
+	assets := make([]githubAsset, 0, len(names))
+	for _, name := range names {
+		assets = append(assets, githubAsset{
+			Name:               name,
+			BrowserDownloadURL: fmt.Sprintf("%s/releases/download/%s/%s", githubRepoURL, tag, name),
+		})
+	}
+	return assets
+}
+
 // fetchJSON 请求 GitHub API，并把常见网络和限流错误转换为中文提示。
 func (s *UpdateService) fetchJSON(ctx context.Context, url string, target any) error {
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -185,7 +277,7 @@ func (s *UpdateService) fetchJSON(ctx context.Context, url string, target any) e
 // buildUpdateInfo 计算更新状态，并标记与当前构建类型、平台和架构完全匹配的资产。
 func buildUpdateInfo(currentVersion string, includePreview bool, release githubRelease, checkedAt time.Time) UpdateInfo {
 	runtimeMode := appmeta.RuntimeModeName()
-	expectedName := expectedAssetName(runtimeMode, runtime.GOOS, runtime.GOARCH)
+	expectedName := expectedAssetName(runtime.GOOS, runtime.GOARCH)
 	assets := make([]UpdateAsset, 0, len(release.Assets))
 	var recommended *UpdateAsset
 
@@ -229,19 +321,11 @@ func buildUpdateInfo(currentVersion string, includePreview bool, release githubR
 }
 
 // expectedAssetName 按发布工作流的命名规则生成当前运行环境的目标资产名。
-func expectedAssetName(mode, goos, goarch string) string {
+func expectedAssetName(goos, goarch string) string {
 	extension := ".tar.gz"
 	// Windows 发布包使用 zip，其余平台使用 tar.gz。
 	if goos == "windows" {
 		extension = ".zip"
-	}
-
-	// 桌面版使用 desktop 前缀，macOS 发布的是同时支持两种架构的 universal zip。
-	if mode == "desktop" {
-		if goos == "darwin" {
-			return "my-bulker-desktop-darwin-universal.zip"
-		}
-		return fmt.Sprintf("my-bulker-desktop-%s-%s%s", goos, goarch, extension)
 	}
 	return fmt.Sprintf("my-bulker-%s-%s%s", goos, goarch, extension)
 }

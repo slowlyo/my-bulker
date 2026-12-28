@@ -1,15 +1,12 @@
-// 在系统浏览器打开外链，桌面端优先走 Wails 运行时
+// 仅允许可信 GitHub 域名的 https 外链在新标签页打开
 export function openExternalLink(url: string) {
-  const runtime = (window as unknown as { runtime?: { BrowserOpenURL?: (value: string) => void } })
-    .runtime
-  if (typeof runtime?.BrowserOpenURL === 'function') {
-    runtime.BrowserOpenURL(url)
+  const target = new URL(url, window.location.origin)
+  if (target.protocol !== 'https:' || target.hostname !== 'github.com') {
     return
   }
-  const wailsInvoke = (window as unknown as { WailsInvoke?: (value: string) => void }).WailsInvoke
-  if (typeof wailsInvoke === 'function') {
-    wailsInvoke(`BO:${url}`)
-    return
-  }
-  window.open(url, '_blank', 'noreferrer')
+  const link = document.createElement('a')
+  link.href = target.toString()
+  link.target = '_blank'
+  link.rel = 'noreferrer'
+  link.click()
 }

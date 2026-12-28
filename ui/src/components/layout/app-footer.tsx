@@ -129,11 +129,7 @@ export function AppFooter() {
         <span>{t('版本 {version}', { version: info?.current_version ?? __APP_VERSION__ })}</span>
         {info && (
           <Badge variant="outline" className="font-normal">
-            {info.runtime_mode === 'desktop'
-              ? t('桌面版')
-              : info.runtime_mode === 'container'
-                ? t('容器')
-                : t('服务端')}
+            {info.runtime_mode === 'container' ? t('容器') : t('服务端')}
           </Badge>
         )}
         {error && <span className="text-destructive">{error}</span>}
@@ -162,7 +158,9 @@ export function AppFooter() {
                     openExternalLink(info.recommended_asset!.download_url)
                   }}
                 >
-                  {t('下载 {size}', { size: formatSize(info.recommended_asset.size) })}
+                  {info.recommended_asset.size > 0
+                    ? t('下载 {size}', { size: formatSize(info.recommended_asset.size) })
+                    : t('下载')}
                 </a>
               </Button>
             ) : (
@@ -179,9 +177,11 @@ export function AppFooter() {
                       onSelect={() => openExternalLink(asset.download_url)}
                     >
                       <span className="truncate">{asset.name}</span>
-                      <span className="ml-auto shrink-0 text-muted-foreground">
-                        {formatSize(asset.size)}
-                      </span>
+                      {asset.size > 0 && (
+                        <span className="ml-auto shrink-0 text-muted-foreground">
+                          {formatSize(asset.size)}
+                        </span>
+                      )}
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
