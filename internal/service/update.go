@@ -71,6 +71,7 @@ type UpdateService struct {
 	apiURL  string
 	now     func() time.Time
 	mu      sync.Mutex
+	applyMu sync.Mutex
 	entries map[bool]updateCacheEntry
 }
 
@@ -183,7 +184,8 @@ func (s *UpdateService) fetchJSON(ctx context.Context, url string, target any) e
 
 // buildUpdateInfo 计算更新状态，并标记与当前构建类型、平台和架构完全匹配的资产。
 func buildUpdateInfo(currentVersion string, includePreview bool, release githubRelease, checkedAt time.Time) UpdateInfo {
-	expectedName := expectedAssetName(appmeta.RuntimeMode, runtime.GOOS, runtime.GOARCH)
+	runtimeMode := appmeta.RuntimeModeName()
+	expectedName := expectedAssetName(runtimeMode, runtime.GOOS, runtime.GOARCH)
 	assets := make([]UpdateAsset, 0, len(release.Assets))
 	var recommended *UpdateAsset
 
@@ -215,7 +217,7 @@ func buildUpdateInfo(currentVersion string, includePreview bool, release githubR
 		LatestVersion:   release.TagName,
 		UpdateAvailable: updateAvailable,
 		IncludePreview:  includePreview,
-		RuntimeMode:     appmeta.RuntimeMode,
+		RuntimeMode:     runtimeMode,
 		OS:              runtime.GOOS,
 		Arch:            runtime.GOARCH,
 		ReleaseURL:      release.HTMLURL,

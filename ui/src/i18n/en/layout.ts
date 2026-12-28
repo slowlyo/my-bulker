@@ -36,4 +36,13 @@ export const layout: Record<string, string> = {
   '下载 {size}': 'Download {size}',
   选择安装包: 'Choose package',
   发布页: 'Release notes',
+  '容器': 'Container',
+  '更新成功，即将刷新页面': 'Update complete, reloading',
+  '等待服务重启超时': 'Timed out waiting for the service to restart',
+  '更新失败': 'Update failed',
+  '正在更新': 'Updating',
+  '一键更新': 'One-click update',
+  '更新到 {version}？': 'Update to {version}?',
+  '更新会重启服务，正在执行的任务可能中断。': 'Updating restarts the service and may interrupt running tasks.',
+  '立即更新': 'Update now',
 }

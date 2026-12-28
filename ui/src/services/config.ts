@@ -43,7 +43,22 @@ export function saveConfigs(items: Array<{ c_key: string; c_value: string }>) {
   })
 }
 
+export interface ServerVersion {
+  version: string
+  runtime_mode: string
+}
+
 // 检查最新版本及当前环境可用的下载资产
 export function checkUpdate() {
   return apiRequest<UpdateInfo>('/api/updates/check')
+}
+
+// 获取当前进程版本，供更新重启后轮询确认
+export function fetchServerVersion() {
+  return apiRequest<ServerVersion>('/api/updates/version')
+}
+
+// 容器内下载新版本并重启进程
+export function applyContainerUpdate() {
+  return apiRequest<void>('/api/updates/apply', { method: 'POST' })
 }

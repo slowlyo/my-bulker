@@ -74,6 +74,8 @@ func Register(app *fiber.App) {
 		api.Post("/configs/save", configHandler.SaveConfigs)          // 批量保存配置
 		api.Post("/configs/batch-get", configHandler.BatchGetConfigs) // 批量获取配置
 		api.Get("/updates/check", updateHandler.Check)                // 检查应用更新
+		api.Get("/updates/version", updateHandler.Version)            // 获取当前运行版本
+		api.Post("/updates/apply", updateHandler.Apply)               // 容器内一键更新
 
 	}
 }

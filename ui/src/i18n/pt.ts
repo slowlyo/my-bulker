@@ -70,6 +70,15 @@ export const PT: Record<string, string> = {
   '下载 {size}': 'Baixar {size}',
   选择安装包: 'Escolher pacote',
   发布页: 'Notas da versão',
+  容器: 'Contêiner',
+  '更新成功，即将刷新页面': 'Atualização concluída, recarregando a página',
+  '等待服务重启超时': 'Tempo esgotado aguardando a reinicialização do serviço',
+  更新失败: 'Falha na atualização',
+  正在更新: 'Atualizando',
+  一键更新: 'Atualização com um clique',
+  '更新到 {version}？': 'Atualizar para {version}?',
+  '更新会重启服务，正在执行的任务可能中断。': 'A atualização reinicia o serviço e pode interromper tarefas em execução.',
+  立即更新: 'Atualizar agora',
 
   // 查询模块
   '查询任务_{date}_{time}': 'Tarefa de consulta {date}_{time}',

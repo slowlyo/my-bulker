@@ -59,6 +59,10 @@ RUN apk --no-cache add ca-certificates tzdata
 
 # Copy the built Go binary from the builder stage
 COPY --from=builder /app/my-bulker .
+COPY scripts/docker-entrypoint.sh /app/entrypoint.sh
+RUN chmod +x /app/entrypoint.sh
+# 标识容器运行环境，供版本更新接口启用一键更新
+ENV MY_BULKER_CONTAINER=1
 
 # The frontend assets are now embedded in the Go binary,
 # so this copy step is no longer necessary.
@@ -67,5 +71,5 @@ COPY --from=builder /app/my-bulker .
 # Expose the port the application will run on
 EXPOSE 9092
 
-# Set the command to run the application
-CMD ["./my-bulker"] 
+# 优先启动数据卷内一键更新后的二进制，其次才是镜像内构建的版本
+ENTRYPOINT ["/app/entrypoint.sh"]

@@ -1,6 +1,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ExternalLinkIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react'
 import { toast } from 'sonner'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,9 +21,15 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/lib/browser'
-import { checkUpdate, type UpdateInfo } from '@/services/config'
+import {
+  applyContainerUpdate,
+  checkUpdate,
+  fetchServerVersion,
+  type UpdateInfo,
+} from '@/services/config'
 
 const REPOSITORY_URL = 'https://github.com/slowlyo/my-bulker'
+const UPDATE_RESTART_TIMEOUT = 60000
 
 // 发布资产大小转成易读的 MB
 function formatSize(size: number) {
@@ -26,6 +42,8 @@ export function AppFooter() {
   const [info, setInfo] = useState<UpdateInfo>()
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [applying, setApplying] = useState(false)
 
   // 检查更新；挂载时静默检查，手动检查时给出提示
   const loadUpdate = useCallback(async (notify = false) => {
@@ -56,6 +74,37 @@ export function AppFooter() {
     void loadUpdate()
   }, [loadUpdate])
 
+  // 容器内一键更新：下载完成后轮询运行版本，确认新进程已就绪再刷新页面
+  async function handleApplyUpdate() {
+    if (!info || applying) {
+      return
+    }
+    const targetVersion = info.latest_version
+    setConfirmOpen(false)
+    setApplying(true)
+    try {
+      await applyContainerUpdate()
+      const deadline = Date.now() + UPDATE_RESTART_TIMEOUT
+      while (Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 1500))
+        try {
+          const current = await fetchServerVersion()
+          if (current.version === targetVersion) {
+            toast.success(t('更新成功，即将刷新页面'))
+            window.setTimeout(() => window.location.reload(), 800)
+            return
+          }
+        } catch {
+          // 重启期间服务短暂不可用，继续轮询
+        }
+      }
+      throw new Error(t('等待服务重启超时'))
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t('更新失败'))
+      setApplying(false)
+    }
+  }
+
   return (
     <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-4 py-2 text-xs text-muted-foreground">
       <div className="flex items-center gap-3">
@@ -80,7 +129,11 @@ export function AppFooter() {
         <span>{t('版本 {version}', { version: info?.current_version ?? __APP_VERSION__ })}</span>
         {info && (
           <Badge variant="outline" className="font-normal">
-            {info.runtime_mode === 'desktop' ? t('桌面版') : t('服务端')}
+            {info.runtime_mode === 'desktop'
+              ? t('桌面版')
+              : info.runtime_mode === 'container'
+                ? t('容器')
+                : t('服务端')}
           </Badge>
         )}
         {error && <span className="text-destructive">{error}</span>}
@@ -89,7 +142,16 @@ export function AppFooter() {
             <span className="text-emerald-600 dark:text-emerald-400">
               {t('发现新版本 {version}', { version: info.latest_version })}
             </span>
-            {info.recommended_asset ? (
+            {info.runtime_mode === 'container' ? (
+              <Button
+                size="xs"
+                disabled={applying}
+                onClick={() => setConfirmOpen(true)}
+              >
+                {applying ? <Loader2Icon className="animate-spin" /> : <RefreshCwIcon />}
+                {applying ? t('正在更新') : t('一键更新')}
+              </Button>
+            ) : info.recommended_asset ? (
               <Button size="xs" asChild>
                 <a
                   href={info.recommended_asset.download_url}
@@ -145,6 +207,26 @@ export function AppFooter() {
           {t('检查更新')}
         </Button>
       </div>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('更新到 {version}？', { version: info?.latest_version ?? '' })}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('更新会重启服务，正在执行的任务可能中断。')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('取消')}</AlertDialogCancel>
+            <AlertDialogAction onClick={(event) => {
+              event.preventDefault()
+              void handleApplyUpdate()
+            }}>
+              {t('立即更新')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </footer>
   )
 }

@@ -116,6 +116,15 @@ var enMessages = map[string]string{
 	"无法连接 GitHub，请确认网络后重试":  "Cannot reach GitHub, check your network and try again",
 	"GitHub API 请求受限，请稍后重试": "GitHub API rate limited, try again later",
 	"GitHub 返回的数据无法解析":      "Unable to parse the GitHub response",
+	"仅容器运行方式支持一键更新":         "One-click update is only available in container mode",
+	"当前平台不支持一键更新":           "One-click update is not supported on this platform",
+	"当前已是最新版本":              "Already on the latest version",
+	"当前环境没有匹配的安装包":          "No matching package for this environment",
+	"更新包下载失败，请检查网络后重试":      "Failed to download the update package, check your network and try again",
+	"更新包无法解析":               "Unable to parse the update package",
+	"更新包中未找到主程序":            "Main binary not found in the update package",
+	"更新包写入失败":               "Failed to write the update package",
+	"更新包格式不正确":              "Invalid update package format",
 
 	// SQL 解析与校验
 	"未找到有效的SQL语句":    "No valid SQL statement found",
