@@ -106,7 +106,7 @@ docker pull ghcr.io/slowlyo/my-bulker:latest && docker rm -f my-bulker
 ## 🛠️ 技术栈
 
 - **后端**: Go, Fiber (高性能 Web 框架)
-- **前端**: UmiJS, Ant Design Pro, Tailwind CSS
+- **前端**: React 19, Vite, shadcn/ui, Tailwind CSS
 - **数据库**: GORM (ORM), SQLite (默认元数据存储)
 
 ## 🛠️ 本地开发 (Hot Reload)
@@ -124,9 +124,3 @@ docker pull ghcr.io/slowlyo/my-bulker:latest && docker rm -f my-bulker
    air
    ```
    Air 会根据 `.air.toml` 自动编译并运行后端服务，并在代码修改后自动重新加载。
-
-## 📸 应用预览
-
-![instance](./docs/images/instance.png)
-![detail](./docs/images/detail.png)
-![setting](./docs/images/setting.png)

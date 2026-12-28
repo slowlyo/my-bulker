@@ -19,16 +19,17 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: backend/go.mod
 
       - name: Stub frontend embed
         run: |
-          mkdir -p ui/dist
+          mkdir -p backend/web/dist
           printf '%s\n' \
-            '<!doctype html><title>my-bulker</title>' > ui/dist/index.html
+            '<!doctype html><title>my-bulker</title>' \
+            > backend/web/dist/index.html
 
       - name: Build server binary
-        run: CGO_ENABLED=0 go build -o /tmp/my-bulker .
+        run: cd backend && CGO_ENABLED=0 go build -o /tmp/my-bulker .
 
       - name: Test
-        run: go test ./...
+        run: cd backend && go test ./...

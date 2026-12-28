@@ -7,7 +7,7 @@ tmp_dir = "build"
 
 [build]
   # 编译命令
-  cmd = "go build -o ./build/main ."
+  cmd = "go -C backend build -o ../build/main ."
   # 运行编译后的二进制文件的命令
   bin = "./build/main"
   # 运行时的附加参数
@@ -15,7 +15,7 @@ tmp_dir = "build"
   # 监视的文件扩展名
   include_ext = ["go", "tpl", "tmpl", "html", "yaml", "toml", "env"]
   # 忽略的文件或目录
-  exclude_dir = ["assets", "tmp", "vendor", "testdata", "ui/node_modules", "ui/dist", ".git"]
+  exclude_dir = ["assets", "tmp", "vendor", "testdata", "frontend/node_modules", "frontend/dist", "backend/web/dist", ".git"]
   # 监视指定的目录
   include_dir = []
   # 排除指定的文件

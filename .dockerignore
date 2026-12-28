@@ -1,5 +1,7 @@
 .git
 data
-ui/node_modules
-ui/dist
+frontend/node_modules
+frontend/dist
+backend/web/dist
 build
+.pi

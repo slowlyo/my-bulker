@@ -26,6 +26,8 @@ required = [
     ("服务端 ldflags 版本", r"appmeta\.Version"),
     ("静态检查 job", r"lint-workflow:"),
     ("发版依赖构建 job", r"needs:\s*build"),
+    ("后端模块路径", r"go-version-file:\s*backend/go\.mod"),
+    ("前端目录", r"cd frontend &&")
 ]
 
 forbidden = [

@@ -52,15 +52,15 @@ jobs:
           version: 9
 
       - name: Install frontend dependencies
-        run: cd ui && pnpm install
+        run: cd frontend && pnpm install
 
       - name: Build frontend
-        run: cd ui && APP_VERSION="${{ env.APP_VERSION }}" pnpm build
+        run: cd frontend && APP_VERSION="${{ env.APP_VERSION }}" pnpm build
 
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version-file: backend/go.mod
 
       - name: Set up build environment
         run: |
@@ -78,11 +78,13 @@ jobs:
 
       - name: Build Go application
         run: |
+          mkdir -p release
           VERSION_PKG="my-bulker/internal/pkg/appmeta.Version"
+          cd backend
           CGO_ENABLED=0 GOOS=${{ matrix.goos }} GOARCH=${{ matrix.goarch }} \
             go build -v \
             -ldflags="-s -w -X ${VERSION_PKG}=${{ env.APP_VERSION }}" \
-            -o "release/${{ env.BINARY_NAME }}${{ env.BINARY_EXT }}" .
+            -o "../release/${{ env.BINARY_NAME }}${{ env.BINARY_EXT }}" .
         env:
           GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
