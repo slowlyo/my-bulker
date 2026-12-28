@@ -47,7 +47,11 @@ import { SqlEditor } from '@/components/sql-editor'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { fetchDatabases, type DatabaseOption } from '@/services/database'
-import { fetchInstanceOptions, type InstanceOption } from '@/services/instance'
+import {
+  fetchInstanceOptions,
+  INSTANCES_UPDATED_EVENT,
+  type InstanceOption,
+} from '@/services/instance'
 import {
   createQueryTask,
   QUERY_TASKS_UPDATED_EVENT,
@@ -127,9 +131,14 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
   }, [instances, searchParams, setSearchParams])
 
   useEffect(() => {
-    fetchInstanceOptions()
-      .then(setInstances)
-      .catch(() => toast.error(tr('实例列表加载失败')))
+    const loadInstances = () => {
+      fetchInstanceOptions()
+        .then(setInstances)
+        .catch(() => toast.error(tr('实例列表加载失败')))
+    }
+    loadInstances()
+    window.addEventListener(INSTANCES_UPDATED_EVENT, loadInstances)
+    return () => window.removeEventListener(INSTANCES_UPDATED_EVENT, loadInstances)
   }, [])
 
   // 实例变化后清空已选数据库并重新加载候选库

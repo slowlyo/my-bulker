@@ -1,5 +1,8 @@
 import { apiRequest } from '@/lib/api'
 
+// 实例新增、编辑、删除或导入后广播，供查询页等订阅方刷新选项
+export const INSTANCES_UPDATED_EVENT = 'instances-updated'
+
 export interface InstanceParamsItem {
   [key: string]: string
 }

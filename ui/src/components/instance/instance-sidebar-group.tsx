@@ -62,6 +62,7 @@ import {
   fetchInstancePassword,
   fetchInstances,
   importInstances,
+  INSTANCES_UPDATED_EVENT,
   syncDatabases,
   type Instance,
 } from '@/services/instance'
@@ -339,6 +340,7 @@ export function InstanceSidebarGroup({ search }: { search: string }) {
         setImportErrorsOpen(true)
       }
       void load()
+      window.dispatchEvent(new Event(INSTANCES_UPDATED_EVENT))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('导入失败'))
     } finally {
@@ -357,6 +359,7 @@ export function InstanceSidebarGroup({ search }: { search: string }) {
       toast.success(t('删除成功'))
       setDeleteTarget(null)
       void load()
+      window.dispatchEvent(new Event(INSTANCES_UPDATED_EVENT))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : t('删除失败'))
     } finally {
@@ -647,7 +650,10 @@ export function InstanceSidebarGroup({ search }: { search: string }) {
             setEditing(null)
           }
         }}
-        onSaved={() => void load()}
+        onSaved={() => {
+          void load()
+          window.dispatchEvent(new Event(INSTANCES_UPDATED_EVENT))
+        }}
       />
 
       <Dialog
