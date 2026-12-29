@@ -5,10 +5,12 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   EyeIcon,
+  FilterXIcon,
   Loader2Icon,
   SearchIcon,
   StarIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -46,6 +48,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { SqlTypeBadges, SQL_TYPE_OPTIONS, TaskStatusBadge } from './task-badges'
+import { MultiSelectFilter } from './filter-multi-select'
 import {
   deleteQueryTasks,
   fetchQueryTasks,
@@ -57,7 +60,6 @@ import {
 const PAGE_SIZES = [10, 20, 50, 100]
 
 const STATUS_OPTIONS = [
-  { value: 'all', label: '全部状态' },
   { value: '0', label: '待执行' },
   { value: '1', label: '执行中' },
   { value: '2', label: '已完成' },
@@ -80,8 +82,8 @@ export function TaskHistory() {
   const [pageSize, setPageSize] = useState(20)
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
-  const [status, setStatus] = useState('all')
-  const [sqlType, setSqlType] = useState('all')
+  const [statuses, setStatuses] = useState<string[]>([])
+  const [sqlTypes, setSqlTypes] = useState<string[]>([])
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
   const [reloadToken, setReloadToken] = useState(0)
@@ -102,9 +104,9 @@ export function TaskHistory() {
         page,
         pageSize,
         task_name: query || undefined,
-        status: status === 'all' ? undefined : Number(status),
+        statuses: statuses.length > 0 ? statuses.map(Number) : undefined,
         is_favorite: favoritesOnly || undefined,
-        sql_type: sqlType === 'all' ? undefined : sqlType,
+        sql_types: sqlTypes.length > 0 ? sqlTypes : undefined,
         sortOrder,
       })
       setItems(result.items)
@@ -115,7 +117,7 @@ export function TaskHistory() {
     } finally {
       setLoading(false)
     }
-  }, [page, pageSize, query, status, sqlType, favoritesOnly, sortOrder, reloadToken])
+  }, [page, pageSize, query, statuses, sqlTypes, favoritesOnly, sortOrder, reloadToken])
 
   useEffect(() => {
     void load()
@@ -126,6 +128,23 @@ export function TaskHistory() {
     setPage(1)
     setQuery(search.trim())
     refresh()
+  }
+
+  // 清空任务名输入与已应用的搜索条件
+  function clearSearch() {
+    setSearch('')
+    setPage(1)
+    setQuery('')
+  }
+
+  // 一键重置全部筛选条件
+  function clearFilters() {
+    setSearch('')
+    setQuery('')
+    setStatuses([])
+    setSqlTypes([])
+    setFavoritesOnly(false)
+    setPage(1)
   }
 
   // 切换收藏状态
@@ -159,66 +178,73 @@ export function TaskHistory() {
   const allSelected = items.length > 0 && items.every((item) => selectedIds.has(item.id))
   const someSelected = items.some((item) => selectedIds.has(item.id))
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  const hasActiveFilters =
+    search !== '' || query !== '' || statuses.length > 0 || sqlTypes.length > 0 || favoritesOnly
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-72">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              className="pl-8"
-              placeholder={t('搜索任务名称，回车筛选')}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') {
-                  applySearch()
-                }
-              }}
-            />
-          </div>
-          <Select
-            value={status}
-            onValueChange={(value) => {
-              setStatus(value)
+    <div className="flex flex-col gap-4">
+      <div className="surface-card overflow-hidden rounded-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3 py-2.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-64">
+              <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                className="h-8 rounded-lg border-border/80 bg-background pr-8 pl-8 shadow-none"
+                placeholder={t('搜索任务名称，回车筛选')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    applySearch()
+                  }
+                  if (event.key === 'Escape') {
+                    clearSearch()
+                  }
+                }}
+              />
+              {(search || query) && (
+                <button
+                  type="button"
+                  title={t('清空搜索')}
+                  onClick={clearSearch}
+                  className="absolute top-1/2 right-1.5 flex size-5 -translate-y-1/2 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <XIcon className="size-3.5" />
+                </button>
+              )}
+            </div>
+          <MultiSelectFilter
+            allLabel={t('全部状态')}
+            options={STATUS_OPTIONS.map((option) => ({
+              value: option.value,
+              label: t(option.label),
+            }))}
+            selected={statuses}
+            onChange={(values) => {
+              setStatuses(values)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {t(option.label)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={sqlType}
-            onValueChange={(value) => {
-              setSqlType(value)
+            contentClassName="w-44"
+          />
+          <MultiSelectFilter
+            allLabel={t('全部类型')}
+            options={SQL_TYPE_OPTIONS.map((type) => ({ value: type, label: type }))}
+            selected={sqlTypes}
+            onChange={(values) => {
+              setSqlTypes(values)
               setPage(1)
             }}
-          >
-            <SelectTrigger className="w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t('全部类型')}</SelectItem>
-              {SQL_TYPE_OPTIONS.map((type) => (
-                <SelectItem key={type} value={type}>
-                  {type}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            searchable
+            searchPlaceholder={t('搜索类型')}
+            emptyLabel={t('无匹配类型')}
+            className="w-36"
+            contentClassName="w-64"
+          />
           <ToggleGroup
             type="single"
             variant="outline"
             spacing={0}
+            className="rounded-lg bg-background"
             value={favoritesOnly ? 'favorites' : 'all'}
             onValueChange={(value) => {
               if (value) {
@@ -227,34 +253,49 @@ export function TaskHistory() {
               }
             }}
           >
-            <ToggleGroupItem value="all">{t('全部任务')}</ToggleGroupItem>
-            <ToggleGroupItem value="favorites">{t('我的收藏')}</ToggleGroupItem>
+            <ToggleGroupItem value="all" className="h-8 px-2.5 text-xs">
+              {t('全部任务')}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="favorites" className="h-8 px-2.5 text-xs">
+              {t('我的收藏')}
+            </ToggleGroupItem>
           </ToggleGroup>
         </div>
-        {selectedIds.size > 0 && (
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">
-              {t('已选 {n} 项', { n: selectedIds.size })}
-            </span>
+        <div className="flex items-center gap-2">
+          {hasActiveFilters && (
             <Button
-              variant="destructive"
+              variant="ghost"
               size="sm"
-              disabled={deleting}
-              onClick={() => setDeleteOpen(true)}
+              className="h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground"
+              onClick={clearFilters}
             >
-              <Trash2Icon />
-              {t('批量删除')}
+              <FilterXIcon className="size-3.5" />
+              {t('重置筛选')}
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
-              {t('取消选择')}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className="overflow-hidden rounded-xl border">
+          )}
+          {selectedIds.size > 0 && (
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">
+                {t('已选 {n} 项', { n: selectedIds.size })}
+              </span>
+              <Button
+                variant="destructive"
+                size="sm"
+                disabled={deleting}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2Icon />
+                {t('批量删除')}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
+                {t('取消选择')}
+              </Button>
+            </div>
+          )}
+        </div>
+        </div>
         <Table>
-          <TableHeader>
+          <TableHeader className="bg-muted/20">
             <TableRow>
               <TableHead className="w-10">
                 <Checkbox
@@ -429,8 +470,8 @@ export function TaskHistory() {
           </TableBody>
         </Table>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2">
-          <span className="text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/15 px-4 py-2.5">
+          <span className="text-xs text-muted-foreground">
             {t('共 {n} 条', { n: total })}
           </span>
           <div className="flex items-center gap-2">
@@ -441,7 +482,7 @@ export function TaskHistory() {
                 setPage(1)
               }}
             >
-              <SelectTrigger className="h-8 w-36">
+              <SelectTrigger className="h-8 w-32 rounded-lg border-border/80 bg-background shadow-none">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

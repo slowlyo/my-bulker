@@ -49,32 +49,32 @@ function ProgressCard({
 
   return (
     <Card>
-      <CardHeader>
+      <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-sm font-medium">
-          <span className="flex items-center gap-2">
-            {title.includes('SQL') ? (
-              <CodeIcon className="size-4 text-muted-foreground" />
-            ) : (
-              <DatabaseIcon className="size-4 text-muted-foreground" />
-            )}
+          <span className="flex items-center gap-2.5">
+            <span className="flex size-7 items-center justify-center rounded-md border border-border/70 bg-muted/40">
+              {title.includes('SQL') ? (
+                <CodeIcon className="size-3.5 text-muted-foreground" />
+              ) : (
+                <DatabaseIcon className="size-3.5 text-muted-foreground" />
+              )}
+            </span>
             {title}
           </span>
           <span
             className={cn(
-              'font-mono text-sm',
-              data.failed > 0
-                ? 'text-destructive'
-                : percent === 100
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-muted-foreground',
+              'font-mono text-lg font-semibold tracking-tight',
+              percent === 100 && data.failed === 0
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-foreground',
             )}
           >
             {percent}%
           </span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+      <CardContent className="flex flex-col gap-4">
+        <div className="flex h-2 overflow-hidden rounded-full bg-muted ring-1 ring-border/50 ring-inset">
           {data.completed > 0 && (
             <div
               className="bg-emerald-500 transition-all duration-500 ease-out"
@@ -94,22 +94,22 @@ function ProgressCard({
             />
           )}
         </div>
-        <div className="grid grid-cols-4 gap-2 text-xs">
-          <div className="flex flex-col">
+        <div className="grid grid-cols-4 gap-2 border-t border-border/50 pt-3 text-xs">
+          <div className="flex flex-col gap-0.5">
             <span className="text-muted-foreground">{t('总计')}</span>
-            <span className="font-mono font-medium">{data.total}</span>
+            <span className="font-mono text-sm font-semibold">{data.total}</span>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             <span className="text-muted-foreground">{t('成功')}</span>
-            <span className="font-mono font-medium text-emerald-600 dark:text-emerald-400">{data.completed}</span>
+            <span className="font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400">{data.completed}</span>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             <span className="text-muted-foreground">{t('失败')}</span>
-            <span className="font-mono font-medium text-destructive">{data.failed}</span>
+            <span className="font-mono text-sm font-semibold text-destructive">{data.failed}</span>
           </div>
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-0.5">
             <span className="text-muted-foreground">{t('待执行')}</span>
-            <span className="font-mono font-medium">{data.pending}</span>
+            <span className="font-mono text-sm font-semibold">{data.pending}</span>
           </div>
         </div>
       </CardContent>
@@ -271,8 +271,8 @@ export default function QueryTaskDetailPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/50 pb-4">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
           <Button variant="ghost" size="icon" asChild>
             <Link to={backTo}>
               <ArrowLeftIcon />
@@ -308,7 +308,7 @@ export default function QueryTaskDetailPage() {
             <CardHeader>
               <CardTitle className="text-sm font-medium">{t('任务信息')}</CardTitle>
             </CardHeader>
-            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <CardContent className="grid gap-4 border-t border-border/50 pt-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="flex flex-col gap-1">
                 <span className="text-xs text-muted-foreground">{t('任务描述')}</span>
                 <span className="truncate text-sm">{task.description || '-'}</span>
@@ -338,7 +338,7 @@ export default function QueryTaskDetailPage() {
           )}
 
           {task.status === 2 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 dark:border-emerald-900 dark:bg-emerald-950/40 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-2.5 dark:border-emerald-900 dark:bg-emerald-950/40">
               <span className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
                 <CheckCircle2Icon className="size-4" />
                 {t('查询已完成，结果数据已就绪')}

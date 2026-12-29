@@ -86,9 +86,9 @@ export interface QueryTaskListParams {
   page: number
   pageSize: number
   task_name?: string
-  status?: number
+  statuses?: number[]
   is_favorite?: boolean
-  sql_type?: string
+  sql_types?: string[]
   sortOrder?: 'asc' | 'desc'
 }
 
@@ -136,14 +136,14 @@ export function fetchQueryTasks(params: QueryTaskListParams) {
   if (params.task_name) {
     search.set('task_name', params.task_name)
   }
-  if (params.status !== undefined) {
-    search.set('status', String(params.status))
+  for (const status of params.statuses ?? []) {
+    search.append('status', String(status))
   }
   if (params.is_favorite) {
     search.set('is_favorite', 'true')
   }
-  if (params.sql_type) {
-    search.set('sql_type', params.sql_type)
+  for (const type of params.sql_types ?? []) {
+    search.append('sql_type', type)
   }
   return apiRequest<QueryTaskListResponse>(`/api/query-tasks?${search.toString()}`)
 }

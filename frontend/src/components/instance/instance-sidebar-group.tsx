@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import {
   ChevronRightIcon,
   DatabaseIcon,
@@ -525,8 +526,17 @@ export function InstanceSidebarGroup({ search }: { search: string }) {
                     </DropdownMenu>
                   </div>
 
-                  {!isCollapsed && (
-                    <SidebarMenu className="relative ml-2.5 gap-0.5 border-l border-sidebar-border/70 pl-2">
+                  <AnimatePresence initial={false}>
+                    {!isCollapsed && (
+                      <motion.div
+                        key={`${group.id}-items`}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.18, ease: 'easeOut' }}
+                        className="overflow-hidden"
+                      >
+                        <SidebarMenu className="relative ml-2.5 w-auto! min-w-0 gap-0.5 border-l border-sidebar-border/70 pl-2">
                       {groupItems.map((item) => (
                         <SidebarMenuItem
                           key={item.id}
@@ -612,8 +622,10 @@ export function InstanceSidebarGroup({ search }: { search: string }) {
                           {t('拖入实例')}
                         </div>
                       )}
-                    </SidebarMenu>
-                  )}
+                        </SidebarMenu>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               )
             })}

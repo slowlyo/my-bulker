@@ -12,7 +12,9 @@ import (
 	"my-bulker/internal/pkg/i18n"
 	"my-bulker/internal/pkg/response"
 	"my-bulker/internal/service"
+	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -86,6 +88,31 @@ func (h *QueryTaskHandler) Get(c *fiber.Ctx) error {
 	return response.Success(c, task)
 }
 
+// parseListFilters 解析多选状态与 SQL 类型参数，兼容重复参数和逗号分隔写法。
+func parseListFilters(c *fiber.Ctx, req *model.QueryTaskListRequest) {
+	values, err := url.ParseQuery(string(c.Request().URI().QueryString()))
+	if err != nil {
+		return
+	}
+	for _, raw := range values["status"] {
+		for _, part := range strings.Split(raw, ",") {
+			value, err := strconv.Atoi(strings.TrimSpace(part))
+			if err != nil || value < 0 || value > 3 {
+				continue
+			}
+			req.Statuses = append(req.Statuses, int8(value))
+		}
+	}
+	for _, raw := range values["sql_type"] {
+		for _, part := range strings.Split(raw, ",") {
+			value := strings.ToUpper(strings.TrimSpace(part))
+			if value != "" {
+				req.SQLTypes = append(req.SQLTypes, value)
+			}
+		}
+	}
+}
+
 // List 获取查询任务列表
 func (h *QueryTaskHandler) List(c *fiber.Ctx) error {
 	var req model.QueryTaskListRequest
@@ -94,6 +121,7 @@ func (h *QueryTaskHandler) List(c *fiber.Ctx) error {
 	if err := c.QueryParser(&req); err != nil {
 		return response.Invalid(c, "无效的查询参数")
 	}
+	parseListFilters(c, &req)
 
 	// 验证并设置默认值
 	req.Pagination.ValidateAndSetDefaults()

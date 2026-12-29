@@ -163,6 +163,8 @@ export const DE: Record<string, string> = {
   '搜索任务名称，回车筛选': 'Aufgabennamen suchen, Enter zum Filtern',
   '全部状态': 'Alle Status',
   '全部类型': 'Alle Typen',
+  '搜索类型': 'Typ suchen',
+  '无匹配类型': 'Kein passender Typ',
   '全部任务': 'Alle Aufgaben',
   '我的收藏': 'Meine Favoriten',
   '已选 {n} 项': '{n} ausgewählt',

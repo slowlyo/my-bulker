@@ -162,6 +162,8 @@ export const FR: Record<string, string> = {
   '搜索任务名称，回车筛选': 'Rechercher le nom de la tâche, appuyez sur Entrée',
   全部状态: 'Tous les statuts',
   全部类型: 'Tous les types',
+  搜索类型: 'Rechercher un type',
+  无匹配类型: 'Aucun type correspondant',
   全部任务: 'Toutes les tâches',
   我的收藏: 'Mes favoris',
   '已选 {n} 项': '{n} sélectionné(s)',

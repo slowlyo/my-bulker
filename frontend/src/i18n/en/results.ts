@@ -9,6 +9,8 @@ export const results: Record<string, string> = {
   已完成: 'Completed',
   失败: 'Failed',
   全部类型: 'All types',
+  搜索类型: 'Search types',
+  无匹配类型: 'No matching types',
   全部任务: 'All tasks',
   我的收藏: 'My starred',
   '已选 {n} 项': '{n} selected',

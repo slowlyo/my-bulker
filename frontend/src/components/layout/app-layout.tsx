@@ -21,9 +21,9 @@ export function AppLayout() {
           <div className="flex flex-1 flex-col gap-4 p-4 md:p-6">
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: 8 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.18, ease: 'easeOut' }}
+              transition={{ duration: 0.28, ease: 'easeOut' }}
               className="flex flex-1 flex-col gap-4"
             >
               <Outlet />

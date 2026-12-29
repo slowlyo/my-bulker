@@ -7,9 +7,9 @@ type QueryTaskListRequest struct {
 	Pagination `query:""` // 嵌入分页参数
 	Sorting    `query:""` // 嵌入排序参数
 	TaskName   string     `query:"task_name" json:"task_name"` // 任务名称（模糊查询）
-	Status     *int8      `query:"status" json:"status"`       // 任务状态
+	Statuses   []int8     `query:"-" json:"statuses"`          // 任务状态（多选）
 	IsFavorite *bool      `query:"is_favorite" json:"is_favorite"`
-	SQLType    string     `query:"sql_type" json:"sql_type"` // 按任务内 SQL 语句类型筛选
+	SQLTypes   []string   `query:"-" json:"sql_types"` // 按任务内 SQL 语句类型筛选（多选）
 }
 
 // CreateQueryTaskRequest 创建查询任务请求

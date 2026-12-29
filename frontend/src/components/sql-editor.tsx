@@ -48,12 +48,12 @@ export function SqlEditor({
   return (
     <div
       className={cn(
-        'overflow-hidden rounded-lg border bg-card shadow-xs',
+        'overflow-hidden rounded-lg border border-border/80 bg-background/50 shadow-xs transition-all focus-within:border-foreground/20 focus-within:ring-2 focus-within:ring-ring/15',
         fill && 'flex h-full min-h-0 flex-col',
-        invalid && 'border-destructive',
+        invalid && 'border-destructive ring-2 ring-destructive/10',
       )}
     >
-      <div className="flex shrink-0 items-center justify-between border-b bg-muted/40 px-3 py-1.5">
+      <div className="flex shrink-0 items-center justify-between border-b border-border/60 bg-muted/30 px-3 py-2">
         <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
           <CodeIcon className="size-3.5" />
           SQL
@@ -95,8 +95,8 @@ export function SqlEditor({
           className={cn(
             '[&_.cm-editor]:bg-transparent! [&_.cm-editor]:outline-none [&_.cm-editor.cm-focused]:outline-none',
             '[&_.cm-scroller]:font-mono [&_.cm-scroller]:text-[13px] [&_.cm-scroller]:leading-5',
-            '[&_.cm-content]:px-2 [&_.cm-content]:py-2 [&_.cm-gutters]:border-r [&_.cm-gutters]:border-border [&_.cm-gutters]:bg-muted/20! [&_.cm-gutters]:text-muted-foreground',
-            '[&_.cm-lineNumbers_.cm-gutterElement]:px-2',
+            '[&_.cm-content]:px-2.5 [&_.cm-content]:py-2.5 [&_.cm-gutters]:border-r [&_.cm-gutters]:border-border/60 [&_.cm-gutters]:bg-transparent! [&_.cm-gutters]:text-muted-foreground/70',
+            '[&_.cm-lineNumbers_.cm-gutterElement]:px-2.5',
             // 空内容时隐藏行号，避免只剩一个孤立的「1」
             isEmpty && '[&_.cm-gutters]:hidden!',
             fill && '[&_.cm-editor]:h-full',
@@ -109,7 +109,7 @@ export function SqlEditor({
         )}
       </div>
 
-      <div className="flex shrink-0 items-center justify-between border-t bg-muted/30 px-3 py-1 text-[11px] text-muted-foreground">
+      <div className="flex shrink-0 items-center justify-between border-t border-border/60 bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
         <span className="truncate">
           {readOnly ? t('只读 SQL') : placeholder || t('支持多条 SQL，以分号分隔')}
         </span>

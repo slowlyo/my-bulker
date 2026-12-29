@@ -163,6 +163,8 @@ export const PT: Record<string, string> = {
   '搜索任务名称，回车筛选': 'Buscar nome da tarefa, pressione Enter',
   全部状态: 'Todos os status',
   全部类型: 'Todos os tipos',
+  搜索类型: 'Buscar tipo',
+  无匹配类型: 'Nenhum tipo correspondente',
   全部任务: 'Todas as tarefas',
   我的收藏: 'Meus favoritos',
   '已选 {n} 项': '{n} selecionados',

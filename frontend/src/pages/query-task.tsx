@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { motion } from 'motion/react'
 import { useSearchParams } from 'react-router-dom'
 import { QuickQueryForm } from '@/components/query-task/quick-query-form'
 import { TaskHistory } from '@/components/query-task/task-history'
@@ -20,7 +21,7 @@ export default function QueryTaskPage() {
           setSearchParams(value === 'history' ? { tab: 'history' } : {}, { replace: true })
         }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3">
           <TabsList>
             <TabsTrigger value="quick">{t('快速查询')}</TabsTrigger>
             <TabsTrigger value="history">{t('历史任务')}</TabsTrigger>
@@ -28,10 +29,24 @@ export default function QueryTaskPage() {
           <div ref={setToolbarHost} className="flex flex-wrap items-center gap-2" />
         </div>
         <TabsContent value="quick" className="mt-4">
-          <QuickQueryForm toolbarHost={toolbarHost} />
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="flex flex-1 flex-col gap-4"
+          >
+            <QuickQueryForm toolbarHost={toolbarHost} />
+          </motion.div>
         </TabsContent>
         <TabsContent value="history" className="mt-4">
-          <TaskHistory />
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="flex flex-1 flex-col gap-4"
+          >
+            <TaskHistory />
+          </motion.div>
         </TabsContent>
       </Tabs>
     </div>

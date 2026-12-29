@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { motion } from 'motion/react'
 import {
   ChevronRightIcon,
   DatabaseIcon,
@@ -118,7 +119,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar variant="inset" collapsible="icon">
-      <SidebarHeader className={cn('gap-0 px-3 pt-3 pb-2', collapsed && 'items-center px-1.5')}>
+      <SidebarHeader className={cn('gap-0 border-b border-sidebar-border/60 px-3 pt-3.5 pb-3', collapsed && 'items-center px-1.5')}>
         {collapsed ? (
           <button
             type="button"
@@ -164,7 +165,7 @@ export function AppSidebar() {
         ) : (
           <>
             <div className="flex flex-col gap-2 px-3 py-2">
-              <Button asChild size="sm" className="h-8 justify-center gap-1.5 shadow-xs">
+              <Button asChild size="sm" className="h-9 justify-center gap-1.5 rounded-lg shadow-sm">
                 <Link to="/query-task">
                   <PlusIcon className="size-4" />
                   {t('新建查询')}
@@ -173,7 +174,7 @@ export function AppSidebar() {
               <div className="relative">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
                 <SidebarInput
-                  className="rounded-lg border-sidebar-border bg-background pl-8 pr-8 text-[13px] shadow-xs"
+                  className="h-9 rounded-lg border-sidebar-border bg-background/70 pl-8 pr-8 text-[13px] shadow-xs focus-visible:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring/25"
                   placeholder={t('搜索任务或实例')}
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
@@ -261,15 +262,23 @@ export function AppSidebar() {
                 <SidebarGroupContent>
                   <SidebarMenu className="gap-0.5">
                     {visibleTasks.map((task, index) => (
-                      <SidebarMenuItem
+                      <motion.li
                         key={task.id}
-                        className="animate-in fade-in-0 slide-in-from-left-2 duration-300"
-                        style={{ animationDelay: `${index * 25}ms`, animationFillMode: 'both' }}
+                        data-slot="sidebar-menu-item"
+                        data-sidebar="menu-item"
+                        className="group/menu-item relative"
+                        initial={{ opacity: 0, x: -8 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{
+                          duration: 0.2,
+                          delay: Math.min(index * 0.03, 0.15),
+                          ease: 'easeOut',
+                        }}
                       >
                         <SidebarMenuButton
                           asChild
                           isActive={location.pathname === `/query-task/detail/${task.id}`}
-                          className="h-auto items-start gap-2 py-1.5"
+                          className="h-auto items-start gap-2 rounded-lg py-1.5 data-active:ring-1 data-active:ring-foreground/8"
                         >
                           <Link to={`/query-task/detail/${task.id}`} title={task.task_name}>
                             <span
@@ -279,8 +288,8 @@ export function AppSidebar() {
                               )}
                             />
                             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                              <span className="truncate text-[13px] leading-5">{task.task_name}</span>
-                              <span className="truncate text-[11px] tabular-nums text-muted-foreground">
+                              <span className="truncate text-[13px] leading-5 font-medium">{task.task_name}</span>
+                              <span className="truncate text-[11px] tabular-nums text-muted-foreground/85">
                                 {t('{date} · {n} 个库', { date: formatDate(task.created_at, intlLocale), n: task.total_dbs })}
                               </span>
                             </div>
@@ -296,7 +305,7 @@ export function AppSidebar() {
                         >
                           <StarIcon className={cn(task.is_favorite && 'fill-current')} />
                         </SidebarMenuAction>
-                      </SidebarMenuItem>
+                      </motion.li>
                     ))}
                     {visibleTasks.length === 0 && (
                       <div className="mx-2 my-1 flex flex-col items-center gap-1 rounded-lg border border-dashed border-sidebar-border px-2 py-4 text-[11px] text-muted-foreground">
@@ -313,7 +322,7 @@ export function AppSidebar() {
           </>
         )}
       </SidebarContent>
-      <SidebarFooter className={cn('border-t border-sidebar-border/60 p-2', collapsed && 'px-2')}>
+      <SidebarFooter className={cn('border-t border-sidebar-border/60 bg-sidebar/50 p-2', collapsed && 'px-2')}>
         {collapsed ? (
           <SidebarMenu className="items-center gap-1">
             <SidebarMenuItem>

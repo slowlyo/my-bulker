@@ -476,11 +476,11 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
       <form onSubmit={(event) => void handleSubmit(event)}>
         {toolbarHost &&
           createPortal(
-            <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-muted-foreground">{t('查询模板')}</span>
+            <div className="flex flex-wrap items-center gap-1.5 border-border/60 sm:border-l sm:pl-3">
+          <span className="mr-1 text-xs font-medium text-muted-foreground">{t('查询模板')}</span>
           <Select value={selectedTemplate || undefined} onValueChange={applyTemplate}>
             <SelectTrigger
-              className={cn('w-56', activeTemplate && '[&_svg]:text-current')}
+              className={cn('h-8 w-48 rounded-lg border-border/80 bg-background text-[13px] shadow-none data-[size=default]:h-8', activeTemplate && '[&_svg]:text-current')}
               style={
                 activeTemplate
                   ? {
@@ -508,23 +508,36 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
               ))}
             </SelectContent>
           </Select>
-          <Button type="button" variant="outline" onClick={openCreateTemplate}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-lg border-border/80 bg-background px-3 text-xs font-normal shadow-none"
+            onClick={openCreateTemplate}
+          >
             {t('存为模板')}
           </Button>
           {selectedTemplate && (
             <>
-              <Button type="button" variant="outline" onClick={openEditTemplate}>
-                <PencilIcon />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-8 rounded-lg px-2.5 text-xs font-normal text-muted-foreground hover:text-foreground"
+                onClick={openEditTemplate}
+              >
+                <PencilIcon className="size-3.5" />
                 {t('编辑模板')}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
-                className="text-muted-foreground"
+                size="icon-sm"
+                className="text-muted-foreground hover:text-destructive"
+                title={t('删除')}
                 onClick={() => setDeleteOpen(true)}
               >
-                <Trash2Icon />
-                {t('删除')}
+                <Trash2Icon className="size-3.5" />
               </Button>
             </>
           )}
@@ -534,7 +547,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
         <div className="grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <Card>
           <CardHeader>
-            <CardTitle>{t('任务配置')}</CardTitle>
+            <CardTitle className="text-sm font-semibold tracking-tight">{t('任务配置')}</CardTitle>
           </CardHeader>
           <CardContent>
             <FieldGroup>
@@ -579,17 +592,21 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
 
               <Field data-invalid={!!errors.instances}>
                 <FieldLabel>{t('目标实例')}</FieldLabel>
-                <div className="max-h-56 overflow-y-auto rounded-lg border p-1">
+                <div className="max-h-56 overflow-y-auto rounded-lg border border-border/70 bg-muted/20 p-1.5">
                   {instances.length === 0 && (
                     <div className="px-2 py-2 text-sm text-muted-foreground">{t('暂无实例')}</div>
                   )}
                   {instances.map((instance) => {
                     const id = `instance-${instance.value}`
+                    const checked = instanceIds.includes(instance.value)
                     return (
                       <label
                         key={instance.value}
                         htmlFor={id}
-                        className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent/50"
+                        className={cn(
+                          'flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 transition-colors hover:bg-accent/60',
+                          checked && 'bg-accent/55',
+                        )}
                       >
                         <Checkbox
                           id={id}
@@ -632,7 +649,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
                 <Button
                   type="button"
                   variant="outline"
-                  className="w-full justify-between font-normal"
+                  className="h-9 w-full justify-between rounded-lg border-border bg-background/70 px-3 font-normal"
                   disabled={instanceIds.length === 0}
                   onClick={openDatabaseDialog}
                 >
@@ -653,7 +670,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
 
         <Card className="flex flex-col">
           <CardHeader>
-            <CardTitle>{t('SQL 语句')}</CardTitle>
+            <CardTitle className="text-sm font-semibold tracking-tight">{t('SQL 语句')}</CardTitle>
             <CardAction>
               <Button
                 type="button"
@@ -684,7 +701,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
             </div>
             {errors.sql && <p className="text-sm text-destructive">{errors.sql}</p>}
           </CardContent>
-          <CardFooter className="flex-wrap justify-between gap-2">
+          <CardFooter className="flex-wrap justify-between gap-2 bg-muted/25 px-4 py-3">
             <span className="text-xs text-muted-foreground">
               {instanceIds.length === 0
                 ? t('未选择实例')
@@ -702,7 +719,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
               <Button type="button" variant="ghost" onClick={resetForm}>
                 {t('重置')}
               </Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="submit" className="rounded-lg shadow-sm" disabled={submitting}>
                 {submitting ? <Loader2Icon className="animate-spin" /> : <PlayIcon />}
                 {t('立即执行')}
               </Button>
