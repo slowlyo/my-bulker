@@ -46,19 +46,23 @@ const GRID_LOCALES = {
   en: AG_GRID_LOCALE_EN,
 }
 
-// 与 shadcn 中性色对齐的网格主题
+// 与 shadcn 中性色对齐的网格主题，外框交给页面容器统一绘制
 const GRID_THEME = themeQuartz.withParams({
   accentColor: '#171717',
   fontFamily: 'inherit',
-  borderRadius: 8,
-  wrapperBorderRadius: 8,
+  borderRadius: 0,
+  wrapperBorderRadius: 0,
+  wrapperBorder: false,
+  borderColor: 'var(--border)',
 })
 
 // 深色主题基于 AG Grid 官方深色配色，只保留字体与圆角风格
 const GRID_THEME_DARK = themeQuartz.withPart(colorSchemeDark).withParams({
   fontFamily: 'inherit',
-  borderRadius: 8,
-  wrapperBorderRadius: 8,
+  borderRadius: 0,
+  wrapperBorderRadius: 0,
+  wrapperBorder: false,
+  borderColor: 'var(--border)',
 })
 
 interface ResultTableProps {
@@ -339,7 +343,7 @@ export function ResultTable({ sqlId, sqlOrder, refreshToken }: ResultTableProps)
         className={
           fullscreen
             ? 'relative h-screen overflow-hidden bg-background'
-            : 'relative h-[560px] overflow-hidden rounded-lg border'
+            : 'surface-card relative h-[560px] overflow-hidden rounded-xl'
         }
       >
         {fullscreen && (

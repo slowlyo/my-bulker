@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
 import { useTheme } from 'next-themes'
 import { sql } from '@codemirror/lang-sql'
-import CodeMirror from '@uiw/react-codemirror'
+import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { CheckIcon, CodeIcon, CopyIcon } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -28,11 +28,26 @@ export function SqlEditor({
   invalid = false,
 }: SqlEditorProps) {
   const [copied, setCopied] = useState(false)
+  const editorRef = useRef<ReactCodeMirrorRef>(null)
   const { resolvedTheme } = useTheme()
   const { t } = useI18n()
   const lineCount = value ? value.split('\n').length : 0
   const isEmpty = value.trim().length === 0
   const fill = height === '100%'
+
+  // 点击编辑器空白区域时把焦点交还给 CodeMirror，并将光标移到文末
+  function handleContentMouseDown(event: MouseEvent<HTMLDivElement>) {
+    if (readOnly || (event.target as HTMLElement).closest('.cm-content')) {
+      return
+    }
+    const view = editorRef.current?.view
+    if (!view) {
+      return
+    }
+    event.preventDefault()
+    view.focus()
+    view.dispatch({ selection: { anchor: view.state.doc.length } })
+  }
 
   // 复制当前 SQL 内容
   async function handleCopy() {
@@ -78,10 +93,15 @@ export function SqlEditor({
         </div>
       </div>
 
-      <div className={cn('relative', fill && 'min-h-0 flex-1')}>
+      <div
+        className={cn('relative', fill && 'min-h-0 flex-1')}
+        onMouseDown={handleContentMouseDown}
+      >
         <CodeMirror
+          ref={editorRef}
           value={value}
           height={fill ? '100%' : height}
+          placeholder={!readOnly ? t('在此输入 SQL') : undefined}
           theme={resolvedTheme === 'dark' ? 'dark' : 'none'}
           extensions={[sql()]}
           editable={!readOnly}
@@ -97,16 +117,12 @@ export function SqlEditor({
             '[&_.cm-scroller]:font-mono [&_.cm-scroller]:text-[13px] [&_.cm-scroller]:leading-5',
             '[&_.cm-content]:px-2.5 [&_.cm-content]:py-2.5 [&_.cm-gutters]:border-r [&_.cm-gutters]:border-border/60 [&_.cm-gutters]:bg-transparent! [&_.cm-gutters]:text-muted-foreground/70',
             '[&_.cm-lineNumbers_.cm-gutterElement]:px-2.5',
+            '[&_.cm-placeholder]:text-muted-foreground/60',
             // 空内容时隐藏行号，避免只剩一个孤立的「1」
             isEmpty && '[&_.cm-gutters]:hidden!',
             fill && '[&_.cm-editor]:h-full',
           )}
         />
-        {isEmpty && !readOnly && (
-          <div className="pointer-events-none absolute top-2 left-2 font-mono text-[13px] leading-5 text-muted-foreground/60 select-none">
-            {t('在此输入 SQL')}
-          </div>
-        )}
       </div>
 
       <div className="flex shrink-0 items-center justify-between border-t border-border/60 bg-muted/20 px-3 py-1.5 text-[11px] text-muted-foreground">
