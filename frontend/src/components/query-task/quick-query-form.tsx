@@ -7,8 +7,6 @@ import { suggestTaskName } from '@/lib/sql-task-name'
 import { cn } from '@/lib/utils'
 import {
   getContrastTextColor,
-  loadQueryTemplates,
-  saveQueryTemplates,
   TEMPLATE_COLORS,
   type QueryTemplate,
   type QueryTemplateValues,
@@ -47,6 +45,13 @@ import { SqlEditor } from '@/components/sql-editor'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { fetchDatabases, type DatabaseOption } from '@/services/database'
+import {
+  createQueryTemplate,
+  deleteQueryTemplate,
+  fetchQueryTemplates,
+  importLegacyQueryTemplates,
+  updateQueryTemplate,
+} from '@/services/query-template'
 import {
   fetchInstanceOptions,
   INSTANCES_UPDATED_EVENT,
@@ -104,7 +109,24 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
   const taskNameEdited = useRef(false)
 
   useEffect(() => {
-    setTemplates(loadQueryTemplates())
+    let cancelled = false
+    async function loadTemplates() {
+      try {
+        await importLegacyQueryTemplates()
+        const list = await fetchQueryTemplates()
+        if (!cancelled) {
+          setTemplates(list)
+        }
+      } catch (error) {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : tr('模板加载失败'))
+        }
+      }
+    }
+    void loadTemplates()
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   // SQL 变化时按主表刷新建议名，仅限用户尚未手动命名
@@ -276,12 +298,12 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
   }
 
   // 应用模板中的实例、数据库、模式与 SQL
-  function applyTemplate(name: string) {
-    const template = templates.find((item) => item.name === name)
+  function applyTemplate(id: string) {
+    const template = templates.find((item) => String(item.id) === id)
     if (!template) {
       return
     }
-    setSelectedTemplate(name)
+    setSelectedTemplate(String(template.id))
     setDescription(template.values.description)
     setMode(template.values.mode)
     taskNameEdited.current = false
@@ -289,12 +311,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
     setErrors({})
     pendingSelection.current = template.values.selectedDbs
     setInstanceIds([...template.values.instanceIds])
-    toast.success(tr('已加载模板「{name}」', { name }))
-  }
-
-  // 按创建时间倒序排列模板
-  function sortTemplates(list: QueryTemplate[]) {
-    return [...list].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    toast.success(tr('已加载模板「{name}」', { name: template.name }))
   }
 
   // 汇总当前表单为模板内容
@@ -326,7 +343,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
 
   // 打开编辑模板弹窗
   function openEditTemplate() {
-    const template = templates.find((item) => item.name === selectedTemplate)
+    const template = templates.find((item) => String(item.id) === selectedTemplate)
     if (!template) {
       return
     }
@@ -338,66 +355,59 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
   }
 
   // 保存新建或编辑的模板
-  function saveTemplate() {
+  async function saveTemplate() {
     const name = templateName.trim()
     if (!name) {
       toast.error(tr('请输入模板名称'))
       return
     }
 
-    if (dialogMode === 'edit') {
-      const original = templates.find((item) => item.name === selectedTemplate)
-      if (!original) {
+    try {
+      if (dialogMode === 'edit') {
+        const original = templates.find((item) => String(item.id) === selectedTemplate)
+        if (!original) {
+          return
+        }
+        const saved = await updateQueryTemplate(original.id, {
+          name,
+          color: templateColor,
+          values: syncValues ? currentValues() : original.values,
+        })
+        setTemplates(await fetchQueryTemplates())
+        setSelectedTemplate(String(saved.id))
+        setSaveOpen(false)
+        toast.success(tr('模板已更新'))
         return
       }
-      if (name !== original.name && templates.some((item) => item.name === name)) {
-        toast.error(tr('已存在名为「{name}」的模板', { name }))
-        return
-      }
-      const updated: QueryTemplate = {
-        ...original,
+
+      const saved = await createQueryTemplate({
         name,
         color: templateColor,
-        values: syncValues ? currentValues() : original.values,
-      }
-      const next = sortTemplates(
-        templates.map((item) => (item.name === original.name ? updated : item)),
-      )
-      saveQueryTemplates(next)
-      setTemplates(next)
-      setSelectedTemplate(name)
+        values: currentValues(),
+      })
+      setTemplates(await fetchQueryTemplates())
+      setSelectedTemplate(String(saved.id))
       setSaveOpen(false)
-      toast.success(tr('模板已更新'))
-      return
+      toast.success(tr('模板已保存'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr('保存失败'))
     }
-
-    const template: QueryTemplate = {
-      name,
-      color: templateColor,
-      createdAt: new Date().toISOString(),
-      values: currentValues(),
-    }
-    const exists = templates.some((item) => item.name === name)
-    const next = sortTemplates(
-      exists
-        ? templates.map((item) => (item.name === name ? template : item))
-        : [...templates, template],
-    )
-    saveQueryTemplates(next)
-    setTemplates(next)
-    setSelectedTemplate(name)
-    setSaveOpen(false)
-    toast.success(exists ? tr('模板已更新') : tr('模板已保存'))
   }
 
   // 删除当前选中的模板
-  function deleteTemplate() {
-    const next = templates.filter((item) => item.name !== selectedTemplate)
-    saveQueryTemplates(next)
-    setTemplates(next)
-    setSelectedTemplate('')
-    setDeleteOpen(false)
-    toast.success(tr('模板已删除'))
+  async function deleteTemplate() {
+    if (!selectedTemplate) {
+      return
+    }
+    try {
+      await deleteQueryTemplate(Number(selectedTemplate))
+      setTemplates(await fetchQueryTemplates())
+      setSelectedTemplate('')
+      setDeleteOpen(false)
+      toast.success(tr('模板已删除'))
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : tr('删除失败'))
+    }
   }
 
   // 表单校验与提交，创建后立即执行并进入详情
@@ -469,7 +479,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
     }
   }
 
-  const activeTemplate = templates.find((item) => item.name === selectedTemplate)
+  const activeTemplate = templates.find((item) => String(item.id) === selectedTemplate)
 
   return (
     <>
@@ -495,8 +505,8 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
             <SelectContent>
               {templates.map((template) => (
                 <SelectItem
-                  key={template.name}
-                  value={template.name}
+                  key={template.id}
+                  value={String(template.id)}
                   className="my-0.5"
                   style={{
                     backgroundColor: template.color,
@@ -743,7 +753,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()
-                  saveTemplate()
+                  void saveTemplate()
                 }
               }}
             />
@@ -811,7 +821,7 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
             <Button variant="outline" onClick={() => setSaveOpen(false)}>
               {t('取消')}
             </Button>
-            <Button onClick={saveTemplate}>{t('保存')}</Button>
+            <Button onClick={() => void saveTemplate()}>{t('保存')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -819,7 +829,9 @@ export function QuickQueryForm({ toolbarHost }: { toolbarHost?: HTMLElement | nu
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('删除模板「{name}」？', { name: selectedTemplate })}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t('删除模板「{name}」？', { name: activeTemplate?.name ?? '' })}
+            </AlertDialogTitle>
             <AlertDialogDescription>{t('删除后无法恢复。')}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

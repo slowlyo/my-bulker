@@ -17,12 +17,17 @@ func Register(app *fiber.App) {
 	sqlHandler := handler.NewSQLHandler()
 	configHandler := handler.NewConfigHandler()
 	updateHandler := handler.NewUpdateHandler()
+	queryTemplateHandler := handler.NewQueryTemplateHandler()
+	mcpConfigHandler := handler.NewMCPConfigHandler()
+	mcpHandler := handler.NewMCPHandler()
 
 	// 全局中间件
 	app.Use(middleware.CORS())
 
 	// 健康检查路由
 	app.Get("/health", health.Check)
+	// MCP Streamable HTTP 接入入口
+	app.All("/mcp", mcpHandler.Serve)
 
 	// API 路由组
 	api := app.Group("/api")
@@ -42,6 +47,17 @@ func Register(app *fiber.App) {
 			instances.Delete("/:id", instanceHandler.Delete)                   // 删除实例
 			instances.Get("/:id", instanceHandler.Get)                         // 获取实例
 			instances.Get("", instanceHandler.List)                            // 获取实例列表
+		}
+
+		// 查询模板管理
+		queryTemplates := api.Group("/query-templates")
+		{
+			queryTemplates.Get("", queryTemplateHandler.List)
+			queryTemplates.Post("/import", queryTemplateHandler.Import)
+			queryTemplates.Post("", queryTemplateHandler.Create)
+			queryTemplates.Get("/:id", queryTemplateHandler.Get)
+			queryTemplates.Put("/:id", queryTemplateHandler.Update)
+			queryTemplates.Delete("/:id", queryTemplateHandler.Delete)
 		}
 
 		// 数据库管理
@@ -76,6 +92,10 @@ func Register(app *fiber.App) {
 		api.Get("/updates/check", updateHandler.Check)                // 检查应用更新
 		api.Get("/updates/version", updateHandler.Version)            // 获取当前运行版本
 		api.Post("/updates/apply", updateHandler.Apply)               // 容器内一键更新
+
+		// MCP 配置与接入
+		api.Get("/mcp/config", mcpConfigHandler.Get)    // 获取 MCP 配置
+		api.Put("/mcp/config", mcpConfigHandler.Update) // 保存 MCP 配置
 
 	}
 }

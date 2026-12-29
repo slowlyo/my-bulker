@@ -101,6 +101,28 @@ type statResult struct {
 	sqlStats     map[uint]struct{ total, completed, failed int64 }
 }
 
+// StartQueryTask 重置已完成或失败的任务状态，并异步启动执行
+func StartQueryTask(db *gorm.DB, taskID uint) error {
+	var task model.QueryTask
+	if err := db.First(&task, taskID).Error; err != nil {
+		return err
+	}
+	if task.Status == 2 || task.Status == 3 {
+		runService := NewQueryTaskRunService(db)
+		if err := runService.ResetQueryTask(context.Background(), taskID); err != nil {
+			return err
+		}
+	}
+	if err := db.Model(&model.QueryTask{}).Where("id = ?", taskID).Update("status", 1).Error; err != nil {
+		return err
+	}
+	go func() {
+		runService := NewQueryTaskRunService(db)
+		_ = runService.Run(context.Background(), taskID)
+	}()
+	return nil
+}
+
 // Run 执行查询任务（允许重复执行）
 func (s *QueryTaskRunService) Run(ctx context.Context, taskID uint) error {
 	// 1. 准备任务所需的所有数据

@@ -86,6 +86,7 @@ func Init() error {
 			&model.QueryTaskSQL{},       // 查询任务SQL表（依赖 QueryTask）
 			&model.QueryTaskExecution{}, // 任务执行表（依赖 QueryTask、QueryTaskSQL、Instance）
 			&model.Config{},             // 配置表（无依赖）
+			&model.QueryTemplate{},      // 查询模板表（无依赖）
 		); err != nil {
 			initErr = fmt.Errorf("failed to migrate database: %v", err)
 			return

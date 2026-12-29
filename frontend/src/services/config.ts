@@ -62,3 +62,29 @@ export function fetchServerVersion() {
 export function applyContainerUpdate() {
   return apiRequest<void>('/api/updates/apply', { method: 'POST' })
 }
+
+export interface MCPConfig {
+  enabled: boolean
+  read_only: boolean
+  token: string
+  path: string
+}
+
+export interface MCPConfigPayload {
+  enabled: boolean
+  read_only: boolean
+  token: string
+}
+
+// 读取 MCP 服务配置
+export function fetchMCPConfig() {
+  return apiRequest<MCPConfig>('/api/mcp/config')
+}
+
+// 保存 MCP 服务配置
+export function saveMCPConfig(payload: MCPConfigPayload) {
+  return apiRequest<MCPConfig>('/api/mcp/config', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  })
+}

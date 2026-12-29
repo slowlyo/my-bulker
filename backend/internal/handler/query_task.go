@@ -2,10 +2,10 @@ package handler
 
 import (
 	"bytes"
-	"context"
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"my-bulker/internal/model"
 	"my-bulker/internal/pkg/database"
@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/gofiber/fiber/v2"
+	"gorm.io/gorm"
 )
 
 // QueryTaskHandler 查询任务处理器
@@ -176,27 +177,9 @@ func (h *QueryTaskHandler) Run(c *fiber.Ctx) error {
 	if err != nil {
 		return response.Invalid(c, "无效的任务ID")
 	}
-	db := database.GetDB()
-	// 先查任务状态
-	var task model.QueryTask
-	if err := db.First(&task, id).Error; err != nil {
-		return response.Internal(c, "查询任务失败: "+err.Error())
+	if err := service.StartQueryTask(database.GetDB(), uint(id)); err != nil {
+		return response.Internal(c, "启动任务失败: "+err.Error())
 	}
-	if task.Status == 2 || task.Status == 3 {
-		runService := service.NewQueryTaskRunService(db)
-		if err := runService.ResetQueryTask(c.Context(), uint(id)); err != nil {
-			return response.Internal(c, "重置任务失败: "+err.Error())
-		}
-	}
-	// 立即将任务状态设为执行中
-	if err := db.Model(&model.QueryTask{}).Where("id = ?", id).Update("status", 1).Error; err != nil {
-		return response.Internal(c, "更新任务状态失败: "+err.Error())
-	}
-	// 异步执行任务
-	go func(taskID uint) {
-		runService := service.NewQueryTaskRunService(db)
-		_ = runService.Run(context.Background(), uint(taskID))
-	}(uint(id))
 	return response.Ok(c, "任务已开始执行")
 }
 
@@ -217,63 +200,23 @@ func (h *QueryTaskHandler) GetSQLResult(c *fiber.Ctx) error {
 		pageSize = 20
 	}
 
-	db := database.GetDB()
-	// 查找SQL记录，获取表名和schema
-	var sqlRec model.QueryTaskSQL
-	if err := db.First(&sqlRec, sqlID).Error; err != nil {
-		return response.NotFound(c, "SQL记录不存在")
-	}
-	tableName := sqlRec.ResultTableName
-	schema := sqlRec.ResultTableSchema
-
-	// 构建查询
-	query := db.Table(tableName)
-	// 通用字段模糊筛选
-	for k, v := range c.Queries() {
-		if k == "page" || k == "page_size" || k == "order_by" || k == "order" {
+	filters := map[string]string{}
+	for key, value := range c.Queries() {
+		if key == "page" || key == "page_size" || key == "order_by" || key == "order" {
 			continue
 		}
-		if v != "" {
-			query = query.Where("`"+encodeB64(k)+"` LIKE ?", "%"+v+"%")
+		if value != "" {
+			filters[key] = value
 		}
 	}
-	// 排序
-	orderBy := c.Query("order_by")
-	order := c.Query("order")
-	if orderBy != "" && (order == "ascend" || order == "descend") {
-		orderStr := "ASC"
-		if order == "descend" {
-			orderStr = "DESC"
+	result, err := h.service.GetSQLResult(uint(sqlID), (page-1)*pageSize, pageSize, c.Query("order_by"), c.Query("order"), filters)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return response.NotFound(c, "SQL记录不存在")
 		}
-		query = query.Order("`" + encodeB64(orderBy) + "` " + orderStr)
+		return response.Internal(c, "查询数据库失败: "+err.Error())
 	}
-	var total int64
-	query.Count(&total)
-	var rows []map[string]interface{}
-	query.Offset((page - 1) * pageSize).Limit(pageSize).Find(&rows)
-
-	// 字段名解码
-	var schemaObj model.TableSchema
-	_ = json.Unmarshal([]byte(schema), &schemaObj)
-	b64Map := map[string]string{}
-	for _, f := range schemaObj.Fields {
-		b64Map[encodeB64(f.Name)] = f.Name
-	}
-	for i := range rows {
-		for k, v := range rows[i] {
-			if orig, ok := b64Map[k]; ok {
-				rows[i][orig] = v
-				if orig != k {
-					delete(rows[i], k)
-				}
-			}
-		}
-	}
-	return response.Success(c, map[string]interface{}{
-		"total":  total,
-		"items":  rows,
-		"schema": schema,
-	})
+	return response.Success(c, result)
 }
 
 // ExportSQLResult 导出SQL结果表为CSV

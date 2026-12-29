@@ -25,7 +25,7 @@ RUN cd frontend && APP_VERSION="${APP_VERSION}" pnpm build
 
 # Stage 2: Build the Go backend
 # Go 原生交叉编译（CGO 关闭），同样固定在构建机原生平台运行
-FROM --platform=$BUILDPLATFORM golang:1.24 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.25 AS builder
 WORKDIR /app
 ARG APP_VERSION=v1.0.0
 ARG TARGETOS
