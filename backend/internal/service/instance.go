@@ -23,17 +23,24 @@ var (
 )
 
 // InstanceService 实例服务
-type InstanceService struct{}
+type InstanceService struct {
+	db *gorm.DB
+}
 
-// NewInstanceService 创建实例服务
+// NewInstanceService 创建绑定全局元数据库的实例服务
 func NewInstanceService() *InstanceService {
-	return &InstanceService{}
+	return &InstanceService{db: database.GetDB()}
+}
+
+// NewInstanceServiceWithDB 创建使用指定元数据库的实例服务
+func NewInstanceServiceWithDB(db *gorm.DB) *InstanceService {
+	return &InstanceService{db: db}
 }
 
 // checkNameExists 检查实例名称是否存在
 func (s *InstanceService) checkNameExists(name string, excludeID uint) bool {
 	var count int64
-	query := database.GetDB().Model(&model.Instance{}).Where("name = ?", name)
+	query := s.db.Model(&model.Instance{}).Where("name = ?", name)
 	if excludeID > 0 {
 		query = query.Where("id != ?", excludeID)
 	}
@@ -66,7 +73,7 @@ func (s *InstanceService) Create(req *model.CreateInstanceRequest) (*model.Insta
 		SyncInterval: req.SyncInterval,
 	}
 
-	if err := database.GetDB().Create(instance).Error; err != nil {
+	if err := s.db.Create(instance).Error; err != nil {
 		return nil, err
 	}
 
@@ -88,7 +95,7 @@ func (s *InstanceService) Update(id uint, req *model.UpdateInstanceRequest) (*mo
 	}
 
 	instance := &model.Instance{}
-	if err := database.GetDB().First(instance, id).Error; err != nil {
+	if err := s.db.First(instance, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -120,7 +127,7 @@ func (s *InstanceService) Update(id uint, req *model.UpdateInstanceRequest) (*mo
 	instance.Params = req.Params
 	instance.Remark = req.Remark
 
-	if err := database.GetDB().Save(instance).Error; err != nil {
+	if err := s.db.Save(instance).Error; err != nil {
 		return nil, err
 	}
 
@@ -129,7 +136,7 @@ func (s *InstanceService) Update(id uint, req *model.UpdateInstanceRequest) (*mo
 
 // Delete 删除实例
 func (s *InstanceService) Delete(id uint) error {
-	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
 		// 首先硬删除与该实例关联的数据库记录
 		if err := tx.Unscoped().Where("instance_id = ?", id).Delete(&model.Database{}).Error; err != nil {
 			return err
@@ -150,7 +157,7 @@ func (s *InstanceService) BatchDelete(ids []uint) error {
 		return nil
 	}
 
-	return database.GetDB().Transaction(func(tx *gorm.DB) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
 		// 首先硬删除与这些实例关联的数据库记录
 		if err := tx.Unscoped().Where("instance_id IN ?", ids).Delete(&model.Database{}).Error; err != nil {
 			return err
@@ -168,7 +175,7 @@ func (s *InstanceService) BatchDelete(ids []uint) error {
 // Get 获取实例
 func (s *InstanceService) Get(id uint) (*model.InstanceResponse, error) {
 	instance := &model.Instance{}
-	if err := database.GetDB().First(instance, id).Error; err != nil {
+	if err := s.db.First(instance, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -198,7 +205,7 @@ func (s *InstanceService) Get(id uint) (*model.InstanceResponse, error) {
 // GetPassword 获取实例密码
 func (s *InstanceService) GetPassword(id uint) (*model.InstancePasswordResponse, error) {
 	instance := &model.Instance{}
-	if err := database.GetDB().Select("password").First(instance, id).Error; err != nil {
+	if err := s.db.Select("password").First(instance, id).Error; err != nil {
 		return nil, err
 	}
 
@@ -216,7 +223,7 @@ func (s *InstanceService) List(req *model.InstanceListRequest) (*model.InstanceL
 	req.ValidateAndSetDefaults()
 
 	// 构建查询条件
-	query := database.GetDB().Model(&model.Instance{})
+	query := s.db.Model(&model.Instance{})
 
 	// 添加筛选条件
 	if req.Name != "" {
@@ -280,7 +287,7 @@ func (s *InstanceService) List(req *model.InstanceListRequest) (*model.InstanceL
 func (s *InstanceService) SyncDatabases(instanceIDs []uint) error {
 	// 获取所有指定的实例
 	var instances []model.Instance
-	if err := database.GetDB().Find(&instances, instanceIDs).Error; err != nil {
+	if err := s.db.Find(&instances, instanceIDs).Error; err != nil {
 		return fmt.Errorf("获取实例失败: %v", err)
 	}
 
@@ -302,7 +309,7 @@ func (s *InstanceService) SyncDatabases(instanceIDs []uint) error {
 			defer db.Close()
 
 			// 开始事务
-			tx := database.GetDB().Begin()
+			tx := s.db.Begin()
 			if tx.Error != nil {
 				return fmt.Errorf("开始事务失败 [%s]: %v", instance.Name, tx.Error)
 			}
@@ -490,7 +497,7 @@ func (s *InstanceService) GetOptions() ([]model.Option, error) {
 	var instances []model.Instance
 
 	// 获取所有实例，只选择需要的字段
-	if err := database.GetDB().
+	if err := s.db.
 		Select("id, name").
 		Order("name ASC").
 		Find(&instances).Error; err != nil {
@@ -512,7 +519,7 @@ func (s *InstanceService) GetOptions() ([]model.Option, error) {
 // ExportInstances 导出实例配置
 func (s *InstanceService) ExportInstances(instanceIDs []uint) ([]model.Instance, error) {
 	var instances []model.Instance
-	db := database.GetDB()
+	db := s.db
 
 	// 如果 instanceIDs 不为空，则按 ID 筛选；否则，获取所有实例
 	if len(instanceIDs) > 0 {
@@ -565,7 +572,7 @@ func (s *InstanceService) ImportInstances(fileContent io.Reader) (*model.ImportS
 		instance.Version = version
 
 		// 创建实例
-		if err := database.GetDB().Create(&instance).Error; err != nil {
+		if err := s.db.Create(&instance).Error; err != nil {
 			summary.Failed++
 			summary.Errors = append(summary.Errors, fmt.Sprintf("创建实例 '%s' 失败: %v", instance.Name, err))
 			continue

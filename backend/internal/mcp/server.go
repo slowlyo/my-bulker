@@ -25,6 +25,7 @@ const (
 // Server 聚合 my-bulker 的 MCP 工具
 type Server struct {
 	db        *gorm.DB
+	instances *service.InstanceService
 	templates *service.QueryTemplateService
 	tasks     *service.QueryTaskService
 	creator   *service.QueryTaskCreatorService
@@ -36,6 +37,7 @@ type Server struct {
 func NewServer(db *gorm.DB, version string) *Server {
 	s := &Server{
 		db:        db,
+		instances: service.NewInstanceServiceWithDB(db),
 		templates: service.NewQueryTemplateService(db),
 		tasks:     service.NewQueryTaskService(db),
 		creator:   service.NewQueryTaskCreatorService(db),
@@ -45,7 +47,7 @@ func NewServer(db *gorm.DB, version string) *Server {
 		Name:    "my-bulker",
 		Version: version,
 	}, &sdk.ServerOptions{
-		Instructions: "Use these tools to list database instances and query templates, run batch SQL queries, and read structured results. Prefer template_id to reuse saved targets and SQL.",
+		Instructions: "Use these tools to manage database instances and sync their database lists, manage saved query templates, run batch SQL queries, and read structured results. Prefer template_id to reuse saved targets and SQL.",
 	})
 	s.registerTools()
 	return s
@@ -63,6 +65,30 @@ func (s *Server) registerTools() {
 		Description: "List configured MySQL instances without credentials. Use this first to discover instance IDs for batch queries.",
 	}, s.listInstances)
 	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "get_instance",
+		Description: "Get one configured MySQL instance's metadata and sync status without exposing its password.",
+	}, s.getInstance)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "test_instance_connection",
+		Description: "Test a MySQL connection for an existing instance_id or explicit host/port/username/password.",
+	}, s.testInstanceConnection)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "create_instance",
+		Description: "Create a MySQL instance and start an asynchronous database sync. Returns the new instance without password.",
+	}, s.createInstance)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "update_instance",
+		Description: "Update an existing MySQL instance. Omit password to keep the stored password.",
+	}, s.updateInstance)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "delete_instances",
+		Description: "Delete one or more instances and their cached database lists. Query task history is not deleted.",
+	}, s.deleteInstances)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "sync_instance_databases",
+		Description: "Sync (refresh) the database list of the given instances from their MySQL servers. Call this after creating an instance or when list_databases looks stale.",
+	}, s.syncInstanceDatabases)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
 		Name:        "list_databases",
 		Description: "List databases under the given instance IDs, optionally filtered by database name.",
 	}, s.listDatabases)
@@ -75,9 +101,29 @@ func (s *Server) registerTools() {
 		Description: "Get full details of a saved query template, including target instances, databases and SQL content.",
 	}, s.getQueryTemplate)
 	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "create_query_template",
+		Description: "Create a saved query template with target instances, database selection and SQL content.",
+	}, s.createQueryTemplate)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "update_query_template",
+		Description: "Update a saved query template, replacing its targets, database selection and SQL content.",
+	}, s.updateQueryTemplate)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "delete_query_template",
+		Description: "Delete a saved query template by ID.",
+	}, s.deleteQueryTemplate)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
 		Name:        "run_batch_query",
 		Description: "Create and run a batch SQL query task from a saved template and/or explicit SQL and targets. Waits briefly for completion.",
 	}, s.runBatchQuery)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "list_query_tasks",
+		Description: "List batch query task history with optional task name, status and favorite filters.",
+	}, s.listQueryTasks)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "run_query_task",
+		Description: "Re-run an existing batch query task, resetting previous results. Waits briefly for completion.",
+	}, s.runQueryTask)
 	sdk.AddTool(s.sdkServer, &sdk.Tool{
 		Name:        "get_query_task",
 		Description: "Get a batch task's current status, progress and failed execution summary. Use wait_seconds to poll for completion.",
@@ -86,6 +132,14 @@ func (s *Server) registerTools() {
 		Name:        "get_query_results",
 		Description: "Read paginated result rows and failures for one or all SQL statements of a completed batch task.",
 	}, s.getQueryResults)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "delete_query_tasks",
+		Description: "Delete batch query tasks together with their SQL records, execution records and result tables.",
+	}, s.deleteQueryTasks)
+	sdk.AddTool(s.sdkServer, &sdk.Tool{
+		Name:        "validate_sql",
+		Description: "Validate SQL statements without executing them, including the MCP read-only mode check.",
+	}, s.validateSQL)
 }
 
 type listInstancesArgs struct {
@@ -93,12 +147,15 @@ type listInstancesArgs struct {
 }
 
 type instanceInfo struct {
-	ID      uint   `json:"id"`
-	Name    string `json:"name"`
-	Host    string `json:"host"`
-	Port    int    `json:"port"`
-	Version string `json:"version"`
-	Remark  string `json:"remark"`
+	ID            uint       `json:"id"`
+	Name          string     `json:"name"`
+	Host          string     `json:"host"`
+	Port          int        `json:"port"`
+	Version       string     `json:"version"`
+	Remark        string     `json:"remark"`
+	SyncInterval  int        `json:"sync_interval"`
+	LastSyncAt    *time.Time `json:"last_sync_at,omitempty"`
+	DatabaseCount int64      `json:"database_count"`
 }
 
 // listInstances 返回实例基础信息，不暴露账号密码和连接参数
@@ -111,18 +168,332 @@ func (s *Server) listInstances(ctx context.Context, _ *sdk.CallToolRequest, args
 	if err := query.Order("name ASC").Find(&instances).Error; err != nil {
 		return nil, nil, fmt.Errorf("查询实例列表失败: %w", err)
 	}
+	counts, err := s.countDatabasesByInstance(ctx, instances)
+	if err != nil {
+		return nil, nil, err
+	}
 	items := make([]instanceInfo, 0, len(instances))
 	for _, instance := range instances {
 		items = append(items, instanceInfo{
-			ID:      instance.ID,
-			Name:    instance.Name,
-			Host:    instance.Host,
-			Port:    instance.Port,
-			Version: instance.Version,
-			Remark:  instance.Remark,
+			ID:            instance.ID,
+			Name:          instance.Name,
+			Host:          instance.Host,
+			Port:          instance.Port,
+			Version:       instance.Version,
+			Remark:        instance.Remark,
+			SyncInterval:  instance.SyncInterval,
+			LastSyncAt:    instance.LastSyncAt,
+			DatabaseCount: counts[instance.ID],
 		})
 	}
 	return jsonResult(map[string]any{"instances": items})
+}
+
+// countDatabasesByInstance 批量统计每个实例下的数据库数量，避免逐条查询
+func (s *Server) countDatabasesByInstance(ctx context.Context, instances []model.Instance) (map[uint]int64, error) {
+	counts := make(map[uint]int64, len(instances))
+	ids := make([]uint, 0, len(instances))
+	for _, instance := range instances {
+		ids = append(ids, instance.ID)
+	}
+	if len(ids) == 0 {
+		return counts, nil
+	}
+	type countRow struct {
+		InstanceID uint
+		Total      int64
+	}
+	var rows []countRow
+	if err := s.db.WithContext(ctx).Model(&model.Database{}).
+		Select("instance_id, COUNT(*) AS total").
+		Where("instance_id IN ?", ids).
+		Group("instance_id").
+		Scan(&rows).Error; err != nil {
+		return nil, fmt.Errorf("统计实例数据库数量失败: %w", err)
+	}
+	for _, row := range rows {
+		counts[row.InstanceID] = row.Total
+	}
+	return counts, nil
+}
+
+type getInstanceArgs struct {
+	InstanceID uint `json:"instance_id" jsonschema:"instance ID returned by list_instances"`
+}
+
+type instanceDetail struct {
+	ID            uint                 `json:"id"`
+	Name          string               `json:"name"`
+	Host          string               `json:"host"`
+	Port          int                  `json:"port"`
+	Username      string               `json:"username"`
+	Version       string               `json:"version"`
+	Params        model.InstanceParams `json:"params"`
+	Remark        string               `json:"remark"`
+	SyncInterval  int                  `json:"sync_interval"`
+	LastSyncAt    *string              `json:"last_sync_at"`
+	DatabaseCount int64                `json:"database_count"`
+	CreatedAt     string               `json:"created_at"`
+	UpdatedAt     string               `json:"updated_at"`
+}
+
+// getInstance 返回单个实例详情与同步状态，不暴露密码
+func (s *Server) getInstance(ctx context.Context, _ *sdk.CallToolRequest, args *getInstanceArgs) (*sdk.CallToolResult, any, error) {
+	if args.InstanceID == 0 {
+		return nil, nil, errors.New("instance_id 不能为空")
+	}
+	detail, err := s.loadInstanceDetail(ctx, args.InstanceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(detail)
+}
+
+// loadInstanceDetail 读取实例元数据并补充数据库数量
+func (s *Server) loadInstanceDetail(ctx context.Context, instanceID uint) (*instanceDetail, error) {
+	var instance model.Instance
+	if err := s.db.WithContext(ctx).First(&instance, instanceID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, fmt.Errorf("实例 %d 不存在", instanceID)
+		}
+		return nil, fmt.Errorf("查询实例失败: %w", err)
+	}
+	var databaseCount int64
+	if err := s.db.WithContext(ctx).Model(&model.Database{}).Where("instance_id = ?", instanceID).Count(&databaseCount).Error; err != nil {
+		return nil, fmt.Errorf("统计实例数据库数量失败: %w", err)
+	}
+	var lastSyncAt *string
+	if instance.LastSyncAt != nil {
+		formatted := instance.LastSyncAt.Format(time.RFC3339)
+		lastSyncAt = &formatted
+	}
+	return &instanceDetail{
+		ID:            instance.ID,
+		Name:          instance.Name,
+		Host:          instance.Host,
+		Port:          instance.Port,
+		Username:      instance.Username,
+		Version:       instance.Version,
+		Params:        instance.Params,
+		Remark:        instance.Remark,
+		SyncInterval:  instance.SyncInterval,
+		LastSyncAt:    lastSyncAt,
+		DatabaseCount: databaseCount,
+		CreatedAt:     instance.CreatedAt.Format(time.RFC3339),
+		UpdatedAt:     instance.UpdatedAt.Format(time.RFC3339),
+	}, nil
+}
+
+type testConnectionArgs struct {
+	InstanceID uint                `json:"instance_id,omitempty" jsonschema:"existing instance ID; omit to test explicit connection fields"`
+	Host       string              `json:"host,omitempty" jsonschema:"MySQL host when instance_id is omitted"`
+	Port       int                 `json:"port,omitempty" jsonschema:"MySQL port when instance_id is omitted"`
+	Username   string              `json:"username,omitempty" jsonschema:"MySQL username when instance_id is omitted"`
+	Password   string              `json:"password,omitempty" jsonschema:"MySQL password when instance_id is omitted"`
+	Params     []map[string]string `json:"params,omitempty" jsonschema:"optional extra DSN parameters"`
+}
+
+// testInstanceConnection 测试已有实例或显式连接参数的 MySQL 连通性
+func (s *Server) testInstanceConnection(ctx context.Context, _ *sdk.CallToolRequest, args *testConnectionArgs) (*sdk.CallToolResult, any, error) {
+	host, port, username, password := strings.TrimSpace(args.Host), args.Port, strings.TrimSpace(args.Username), args.Password
+	params := model.InstanceParams(args.Params)
+	if args.InstanceID > 0 {
+		var instance model.Instance
+		if err := s.db.WithContext(ctx).First(&instance, args.InstanceID).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, nil, fmt.Errorf("实例 %d 不存在", args.InstanceID)
+			}
+			return nil, nil, fmt.Errorf("查询实例失败: %w", err)
+		}
+		host, port, username, password, params = instance.Host, instance.Port, instance.Username, instance.Password, instance.Params
+	} else {
+		if host == "" || port <= 0 || username == "" || password == "" {
+			return nil, nil, errors.New("请提供 instance_id，或提供完整的 host、port、username、password")
+		}
+	}
+	if err := s.instances.TestConnection(host, port, username, password, params); err != nil {
+		return nil, nil, fmt.Errorf("连接测试失败: %w", err)
+	}
+	return jsonResult(map[string]any{"ok": true, "message": "连接成功"})
+}
+
+type saveInstanceArgs struct {
+	InstanceID   uint                `json:"instance_id,omitempty" jsonschema:"instance ID; required for update_instance"`
+	Name         string              `json:"name" jsonschema:"instance display name"`
+	Host         string              `json:"host" jsonschema:"MySQL host"`
+	Port         int                 `json:"port" jsonschema:"MySQL port"`
+	Username     string              `json:"username" jsonschema:"MySQL username"`
+	Password     string              `json:"password,omitempty" jsonschema:"MySQL password; required on create, omit on update to keep existing"`
+	Params       []map[string]string `json:"params,omitempty" jsonschema:"optional extra DSN parameters"`
+	Remark       string              `json:"remark,omitempty" jsonschema:"optional remark"`
+	SyncInterval int                 `json:"sync_interval,omitempty" jsonschema:"auto sync interval in minutes, 0 disables schedule sync"`
+}
+
+// createInstance 创建实例并异步同步其数据库列表
+func (s *Server) createInstance(ctx context.Context, _ *sdk.CallToolRequest, args *saveInstanceArgs) (*sdk.CallToolResult, any, error) {
+	if err := validateInstanceFields(args.Name, args.Host, args.Port, args.Username, args.Password, true); err != nil {
+		return nil, nil, err
+	}
+	instance, err := s.instances.Create(&model.CreateInstanceRequest{
+		Name:         args.Name,
+		Host:         args.Host,
+		Port:         args.Port,
+		Username:     args.Username,
+		Password:     args.Password,
+		Params:       model.InstanceParams(args.Params),
+		Remark:       args.Remark,
+		SyncInterval: args.SyncInterval,
+	})
+	if err != nil {
+		if errors.Is(err, service.ErrInstanceNameExists) {
+			return nil, nil, errors.New("实例名称已存在")
+		}
+		return nil, nil, fmt.Errorf("创建实例失败: %w", err)
+	}
+	detail, err := s.loadInstanceDetail(ctx, instance.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(detail)
+}
+
+// updateInstance 更新实例配置，密码留空时沿用原密码
+func (s *Server) updateInstance(ctx context.Context, _ *sdk.CallToolRequest, args *saveInstanceArgs) (*sdk.CallToolResult, any, error) {
+	if args.InstanceID == 0 {
+		return nil, nil, errors.New("instance_id 不能为空")
+	}
+	if err := validateInstanceFields(args.Name, args.Host, args.Port, args.Username, args.Password, false); err != nil {
+		return nil, nil, err
+	}
+	_, err := s.instances.Update(args.InstanceID, &model.UpdateInstanceRequest{
+		Name:         args.Name,
+		Host:         args.Host,
+		Port:         args.Port,
+		Username:     args.Username,
+		Password:     args.Password,
+		Params:       model.InstanceParams(args.Params),
+		Remark:       args.Remark,
+		SyncInterval: args.SyncInterval,
+	})
+	if err != nil {
+		if errors.Is(err, service.ErrInstanceNameExists) {
+			return nil, nil, errors.New("实例名称已存在")
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, fmt.Errorf("实例 %d 不存在", args.InstanceID)
+		}
+		return nil, nil, fmt.Errorf("更新实例失败: %w", err)
+	}
+	detail, err := s.loadInstanceDetail(ctx, args.InstanceID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(detail)
+}
+
+// validateInstanceFields 校验实例必填字段与端口范围
+func validateInstanceFields(name, host string, port int, username, password string, requirePassword bool) error {
+	if strings.TrimSpace(name) == "" {
+		return errors.New("name 不能为空")
+	}
+	if strings.TrimSpace(host) == "" {
+		return errors.New("host 不能为空")
+	}
+	if port <= 0 || port > 65535 {
+		return errors.New("port 必须是 1-65535 之间的端口")
+	}
+	if strings.TrimSpace(username) == "" {
+		return errors.New("username 不能为空")
+	}
+	if requirePassword && password == "" {
+		return errors.New("password 不能为空")
+	}
+	return nil
+}
+
+type deleteInstancesArgs struct {
+	InstanceIDs []uint `json:"instance_ids" jsonschema:"instance IDs to delete"`
+}
+
+// deleteInstances 批量删除实例及其缓存的数据库列表
+func (s *Server) deleteInstances(ctx context.Context, _ *sdk.CallToolRequest, args *deleteInstancesArgs) (*sdk.CallToolResult, any, error) {
+	ids := uniqueUintIDs(args.InstanceIDs)
+	if len(ids) == 0 {
+		return nil, nil, errors.New("instance_ids 不能为空")
+	}
+	var instances []model.Instance
+	if err := s.db.WithContext(ctx).Where("id IN ?", ids).Find(&instances).Error; err != nil {
+		return nil, nil, fmt.Errorf("查询实例失败: %w", err)
+	}
+	if err := ensureInstancesExist(ids, instances); err != nil {
+		return nil, nil, err
+	}
+	if err := s.instances.BatchDelete(ids); err != nil {
+		return nil, nil, fmt.Errorf("删除实例失败: %w", err)
+	}
+	return jsonResult(map[string]any{"deleted_instance_ids": ids})
+}
+
+type syncDatabasesArgs struct {
+	InstanceIDs []uint `json:"instance_ids" jsonschema:"instance IDs whose database lists should be synced"`
+}
+
+// syncInstanceDatabases 从远程 MySQL 同步实例数据库列表并返回最新结果
+func (s *Server) syncInstanceDatabases(ctx context.Context, _ *sdk.CallToolRequest, args *syncDatabasesArgs) (*sdk.CallToolResult, any, error) {
+	ids := uniqueUintIDs(args.InstanceIDs)
+	if len(ids) == 0 {
+		return nil, nil, errors.New("instance_ids 不能为空，请先调用 list_instances 获取实例 ID")
+	}
+	var instances []model.Instance
+	if err := s.db.WithContext(ctx).Where("id IN ?", ids).Find(&instances).Error; err != nil {
+		return nil, nil, fmt.Errorf("查询实例失败: %w", err)
+	}
+	if err := ensureInstancesExist(ids, instances); err != nil {
+		return nil, nil, err
+	}
+	if err := s.instances.SyncDatabases(ids); err != nil {
+		return nil, nil, fmt.Errorf("同步数据库失败: %w", err)
+	}
+	databases, err := s.loadDatabaseInfos(ctx, ids, "")
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(map[string]any{
+		"synced_instance_ids": ids,
+		"databases":           databases,
+	})
+}
+
+// uniqueUintIDs 去重并保持入参顺序
+func uniqueUintIDs(ids []uint) []uint {
+	result := make([]uint, 0, len(ids))
+	seen := make(map[uint]bool, len(ids))
+	for _, id := range ids {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		result = append(result, id)
+	}
+	return result
+}
+
+// ensureInstancesExist 校验请求中的实例 ID 是否全部存在
+func ensureInstancesExist(ids []uint, instances []model.Instance) error {
+	found := make(map[uint]bool, len(instances))
+	for _, instance := range instances {
+		found[instance.ID] = true
+	}
+	var missing []uint
+	for _, id := range ids {
+		if !found[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("实例不存在: %v", missing)
+	}
+	return nil
 }
 
 type listDatabasesArgs struct {
@@ -141,17 +512,26 @@ func (s *Server) listDatabases(ctx context.Context, _ *sdk.CallToolRequest, args
 	if len(args.InstanceIDs) == 0 {
 		return nil, nil, errors.New("instance_ids 不能为空，请先调用 list_instances 获取实例 ID")
 	}
-	query := s.db.WithContext(ctx).Model(&model.Database{}).Where("instance_id IN ?", args.InstanceIDs)
-	if keyword := strings.TrimSpace(args.Keyword); keyword != "" {
+	items, err := s.loadDatabaseInfos(ctx, args.InstanceIDs, args.Keyword)
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(map[string]any{"databases": items})
+}
+
+// loadDatabaseInfos 查询实例下的数据库并补充实例名称
+func (s *Server) loadDatabaseInfos(ctx context.Context, instanceIDs []uint, keyword string) ([]databaseInfo, error) {
+	query := s.db.WithContext(ctx).Model(&model.Database{}).Where("instance_id IN ?", instanceIDs)
+	if keyword = strings.TrimSpace(keyword); keyword != "" {
 		query = query.Where("name LIKE ?", "%"+keyword+"%")
 	}
 	var databases []model.Database
 	if err := query.Order("instance_id ASC, name ASC").Find(&databases).Error; err != nil {
-		return nil, nil, fmt.Errorf("查询数据库列表失败: %w", err)
+		return nil, fmt.Errorf("查询数据库列表失败: %w", err)
 	}
 	var instances []model.Instance
-	if err := s.db.WithContext(ctx).Model(&model.Instance{}).Where("id IN ?", args.InstanceIDs).Find(&instances).Error; err != nil {
-		return nil, nil, fmt.Errorf("查询实例信息失败: %w", err)
+	if err := s.db.WithContext(ctx).Model(&model.Instance{}).Where("id IN ?", instanceIDs).Find(&instances).Error; err != nil {
+		return nil, fmt.Errorf("查询实例信息失败: %w", err)
 	}
 	instanceNames := make(map[uint]string, len(instances))
 	for _, instance := range instances {
@@ -165,7 +545,7 @@ func (s *Server) listDatabases(ctx context.Context, _ *sdk.CallToolRequest, args
 			DatabaseName: database.Name,
 		})
 	}
-	return jsonResult(map[string]any{"databases": items})
+	return items, nil
 }
 
 type listTemplatesArgs struct {
@@ -592,6 +972,193 @@ func previewSQL(sql string) string {
 		return compacted
 	}
 	return string(runes[:160]) + "..."
+}
+
+type createTemplateArgs struct {
+	Name         string           `json:"name" jsonschema:"template name, must be unique"`
+	Color        string           `json:"color,omitempty" jsonschema:"optional template color"`
+	Description  string           `json:"description,omitempty" jsonschema:"optional template description"`
+	InstanceIDs  []uint           `json:"instance_ids" jsonschema:"target instance IDs"`
+	DatabaseMode string           `json:"database_mode,omitempty" jsonschema:"database selection mode: include or exclude, default include"`
+	SelectedDBs  []targetDatabase `json:"selected_dbs" jsonschema:"selected target databases"`
+	SQLContent   string           `json:"sql_content" jsonschema:"SQL content to execute"`
+}
+
+type updateTemplateArgs struct {
+	TemplateID   uint             `json:"template_id" jsonschema:"template ID returned by list_query_templates"`
+	Name         string           `json:"name" jsonschema:"template name, must be unique"`
+	Color        string           `json:"color,omitempty" jsonschema:"optional template color"`
+	Description  string           `json:"description,omitempty" jsonschema:"optional template description"`
+	InstanceIDs  []uint           `json:"instance_ids" jsonschema:"target instance IDs"`
+	DatabaseMode string           `json:"database_mode,omitempty" jsonschema:"database selection mode: include or exclude, default include"`
+	SelectedDBs  []targetDatabase `json:"selected_dbs" jsonschema:"selected target databases"`
+	SQLContent   string           `json:"sql_content" jsonschema:"SQL content to execute"`
+}
+
+type deleteTemplateArgs struct {
+	TemplateID uint `json:"template_id" jsonschema:"template ID to delete"`
+}
+
+// toTemplatePayload 将 MCP 入参转换为查询模板保存结构
+func toTemplatePayload(name, color, description string, instanceIDs []uint, databaseMode string, selectedDBs []targetDatabase, sqlContent string) *model.QueryTemplatePayload {
+	dbs := make(model.TaskDatabases, 0, len(selectedDBs))
+	for _, db := range selectedDBs {
+		dbs = append(dbs, model.TaskDatabase{InstanceID: db.InstanceID, DatabaseName: db.DatabaseName})
+	}
+	instances := model.UintSlice(instanceIDs)
+	if instances == nil {
+		instances = model.UintSlice{}
+	}
+	return &model.QueryTemplatePayload{
+		Name:         name,
+		Color:        color,
+		Description:  description,
+		InstanceIDs:  instances,
+		DatabaseMode: databaseMode,
+		SelectedDBs:  dbs,
+		SQLContent:   sqlContent,
+	}
+}
+
+// createQueryTemplate 创建查询模板
+func (s *Server) createQueryTemplate(ctx context.Context, _ *sdk.CallToolRequest, args *createTemplateArgs) (*sdk.CallToolResult, any, error) {
+	template, err := s.templates.Create(ctx, toTemplatePayload(args.Name, args.Color, args.Description, args.InstanceIDs, args.DatabaseMode, args.SelectedDBs, args.SQLContent))
+	if err != nil {
+		if errors.Is(err, service.ErrQueryTemplateNameExists) {
+			return nil, nil, errors.New("模板名称已存在")
+		}
+		return nil, nil, fmt.Errorf("创建查询模板失败: %w", err)
+	}
+	return jsonResult(template)
+}
+
+// updateQueryTemplate 更新已有查询模板
+func (s *Server) updateQueryTemplate(ctx context.Context, _ *sdk.CallToolRequest, args *updateTemplateArgs) (*sdk.CallToolResult, any, error) {
+	if args.TemplateID == 0 {
+		return nil, nil, errors.New("template_id 不能为空")
+	}
+	template, err := s.templates.Update(ctx, args.TemplateID, toTemplatePayload(args.Name, args.Color, args.Description, args.InstanceIDs, args.DatabaseMode, args.SelectedDBs, args.SQLContent))
+	if err != nil {
+		if errors.Is(err, service.ErrQueryTemplateNameExists) {
+			return nil, nil, errors.New("模板名称已存在")
+		}
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, fmt.Errorf("查询模板 %d 不存在", args.TemplateID)
+		}
+		return nil, nil, fmt.Errorf("更新查询模板失败: %w", err)
+	}
+	return jsonResult(template)
+}
+
+// deleteQueryTemplate 删除查询模板
+func (s *Server) deleteQueryTemplate(ctx context.Context, _ *sdk.CallToolRequest, args *deleteTemplateArgs) (*sdk.CallToolResult, any, error) {
+	if args.TemplateID == 0 {
+		return nil, nil, errors.New("template_id 不能为空")
+	}
+	if err := s.templates.Delete(ctx, args.TemplateID); err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, nil, fmt.Errorf("查询模板 %d 不存在", args.TemplateID)
+		}
+		return nil, nil, fmt.Errorf("删除查询模板失败: %w", err)
+	}
+	return jsonResult(map[string]any{"deleted_template_id": args.TemplateID})
+}
+
+type listTasksArgs struct {
+	TaskName   string `json:"task_name,omitempty" jsonschema:"optional task name keyword"`
+	Statuses   []int8 `json:"statuses,omitempty" jsonschema:"optional status filter: 0 pending, 1 running, 2 completed, 3 failed"`
+	IsFavorite *bool  `json:"is_favorite,omitempty" jsonschema:"optional favorite filter"`
+	Page       int    `json:"page,omitempty" jsonschema:"page number, default 1"`
+	PageSize   int    `json:"page_size,omitempty" jsonschema:"page size, default 10, max 100"`
+}
+
+// listQueryTasks 分页返回历史批量查询任务
+func (s *Server) listQueryTasks(ctx context.Context, _ *sdk.CallToolRequest, args *listTasksArgs) (*sdk.CallToolResult, any, error) {
+	req := &model.QueryTaskListRequest{
+		Pagination: model.Pagination{Page: args.Page, PageSize: args.PageSize},
+		TaskName:   strings.TrimSpace(args.TaskName),
+		Statuses:   args.Statuses,
+		IsFavorite: args.IsFavorite,
+	}
+	req.Pagination.ValidateAndSetDefaults()
+	req.Sorting.ValidateAndSetDefaults()
+	list, err := s.tasks.List(ctx, req)
+	if err != nil {
+		return nil, nil, fmt.Errorf("查询任务列表失败: %w", err)
+	}
+	return jsonResult(list)
+}
+
+type runTaskArgs struct {
+	TaskID      uint `json:"task_id" jsonschema:"existing batch task ID to re-run"`
+	WaitSeconds int  `json:"wait_seconds,omitempty" jsonschema:"seconds to wait for completion, default 30, max 120"`
+}
+
+// runQueryTask 重新执行已有批量查询任务并短暂等待
+func (s *Server) runQueryTask(ctx context.Context, _ *sdk.CallToolRequest, args *runTaskArgs) (*sdk.CallToolResult, any, error) {
+	if args.TaskID == 0 {
+		return nil, nil, errors.New("task_id 不能为空")
+	}
+	current, err := s.loadTaskSummary(ctx, args.TaskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if current.Status == 1 {
+		return nil, nil, fmt.Errorf("任务 %d 正在执行中，请先调用 get_query_task", args.TaskID)
+	}
+	if err := service.StartQueryTask(s.db, args.TaskID); err != nil {
+		return nil, nil, fmt.Errorf("启动任务失败: %w", err)
+	}
+	waitSeconds := args.WaitSeconds
+	if waitSeconds <= 0 {
+		waitSeconds = defaultWaitSeconds
+	}
+	if waitSeconds > maxWaitSeconds {
+		waitSeconds = maxWaitSeconds
+	}
+	summary, err := s.waitTaskSummary(ctx, args.TaskID, time.Duration(waitSeconds)*time.Second)
+	if err != nil {
+		return nil, nil, err
+	}
+	return jsonResult(summary)
+}
+
+type deleteTasksArgs struct {
+	TaskIDs []uint `json:"task_ids" jsonschema:"batch task IDs to delete"`
+}
+
+// deleteQueryTasks 批量删除任务及其 SQL、执行记录和结果表
+func (s *Server) deleteQueryTasks(ctx context.Context, _ *sdk.CallToolRequest, args *deleteTasksArgs) (*sdk.CallToolResult, any, error) {
+	ids := uniqueUintIDs(args.TaskIDs)
+	if len(ids) == 0 {
+		return nil, nil, errors.New("task_ids 不能为空")
+	}
+	if err := s.tasks.BatchDeleteTasks(ctx, ids); err != nil {
+		return nil, nil, fmt.Errorf("删除任务失败: %w", err)
+	}
+	return jsonResult(map[string]any{"deleted_task_ids": ids})
+}
+
+type validateSQLArgs struct {
+	SQL string `json:"sql" jsonschema:"SQL content to validate"`
+}
+
+// validateSQL 按批量执行同样规则校验 SQL，不实际执行
+func (s *Server) validateSQL(_ context.Context, _ *sdk.CallToolRequest, args *validateSQLArgs) (*sdk.CallToolResult, any, error) {
+	if strings.TrimSpace(args.SQL) == "" {
+		return nil, nil, errors.New("sql 不能为空")
+	}
+	config, err := s.config.GetMCPConfig()
+	if err != nil {
+		return nil, nil, fmt.Errorf("读取 MCP 配置失败: %w", err)
+	}
+	if err := validateSQLContent(args.SQL, config.ReadOnly); err != nil {
+		return jsonResult(map[string]any{
+			"valid": false,
+			"error": err.Error(),
+		})
+	}
+	return jsonResult(map[string]any{"valid": true})
 }
 
 // jsonResult 将结构化结果序列化为 MCP 文本结果
